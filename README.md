@@ -2,7 +2,9 @@
 
 How long does a consensus block take to import with 8,192 or 16,384 attesters per epoch?
 
-Download [index.html](index.html) and open it in a browser. It contains the interactive report and its data. No server, account or API key is needed.
+**[Open the interactive report](https://m1kuw1ll.github.io/pq-orbit-block-timing/)**
+
+For offline use, download [index.html](index.html) and open it in a browser. It contains the report and its data. No account or API key is needed.
 
 ## Results at 25 Mbps
 

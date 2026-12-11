@@ -3,6 +3,7 @@ body{margin:0;background:#fafbf9;color:#183343;font:16px/1.54 -apple-system,Blin
 main{max-width:1040px;margin:0 auto;padding:38px 34px 28px}
 header{border-top:4px solid #116855;padding-top:16px}
 .kicker{font-size:12px;letter-spacing:.11em;text-transform:uppercase;color:#106957;font-weight:700}
+.byline{font-size:15px;color:#4d6570;margin:0 0 18px}.byline strong{color:#106654}
 h1,h2{line-height:1.15;letter-spacing:-.035em;margin:14px 0}
 h1{font-size:clamp(32px,4.6vw,46px)}h2{font-size:27px}
 p{margin:9px 0 14px;max-width:94ch}.lead{font-size:19px;line-height:1.4}

@@ -1,5 +1,7 @@
 # PQ-Orbit block timing
 
+By **Fei Wu**
+
 How long does a consensus block take to import with 8,192 or 16,384 attesters per epoch?
 
 **[Open the interactive report](https://m1kuw1ll.github.io/pq-orbit-block-timing/)**

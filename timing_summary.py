@@ -120,10 +120,12 @@ def summary(result, cost_table, notebook, events, check_source, spec):
     title='PQ-Orbit block timing for 8,192 vs 16,384 attesters at 15, 25 and 50 Mbps'
     page=f'''<!DOCTYPE html><html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="author" content="Fei Wu">
 <title>{title}</title><style>{style}</style></head><body>
 <main>
-<header><div class="kicker">Ethereum &nbsp; / &nbsp; PQ-Orbit &nbsp; · &nbsp; 11 December 2026</div>
+<header><div class="kicker">Ethereum &nbsp; / &nbsp; PQ-Orbit</div>
 <h1>PQ-Orbit block timing for 8,192 vs 16,384 attesters at <span>15, 25 and 50 Mbps</span></h1>
+<p class="byline">By <strong>Fei Wu</strong> &nbsp;·&nbsp; <time datetime="2026-12-11">11 December 2026</time></p>
 <p class="lead">Can a node import the consensus block within 3 seconds of slot start?</p>
 <p>Each estimate includes proposal, propagation and validation. The proposer’s uplink serves one transfer at <b>1×</b> or splits equally across two, four or eight simultaneous transfers at <b>2×</b>, <b>4×</b> or <b>8×</b>.</p>
 {summary_controls('headline')}

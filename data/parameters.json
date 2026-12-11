@@ -1,0 +1,19 @@
+{
+  "fits": {
+    "tail_weighted/Local/p90": {
+      "ms_per_kib": 0.5987665588476927,
+      "intercept_ms": 537.5325213281345
+    },
+    "count_weighted/Local/p90": {
+      "ms_per_kib": 1.9619763504635308,
+      "intercept_ms": 216.52504287768798
+    }
+  },
+  "crypto": {
+    "prepared_key_signing_ms": {
+      "n": 256,
+      "p50_ms": 58.877604000000005,
+      "p95_ms": 234.11485375
+    }
+  }
+}

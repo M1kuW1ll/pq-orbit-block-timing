@@ -20,6 +20,12 @@ UPLOAD_OPTIONS = [
 ]
 EIP_7870 = 'https://eips.ethereum.org/EIPS/eip-7870#bandwidth'
 PQ_ORBIT = 'https://ethlabs.org/writings/pq-orbit.html'
+ORBIT_SPEC = 'https://github.com/ethereum/consensus-specs/blob/db79612ac83480ac57630f7dd2828418689a12c7/specs/_features/pq/'
+ORBIT_PR = 'https://github.com/ethereum/consensus-specs/pull/'
+DEVNETS = 'https://github.com/ethpandaops/pq-devnets/blob/ad52e53727e8b510d86f36c987ad71217b77149f/md/pq-devnet-4.md#L7-L25'
+CORE, ORBIT = 6144, 2048
+FRESH = (CORE + ORBIT) // 32
+LATE_CORE = CORE // 32  # Mean across committee assignments.
 PERCENTILES = [95,90,99]
 MULTIPLIERS = [1,2,4,8]
 K_NAMES = {1:'One copy first', 2:'Two equal uploads', 4:'Four equal uploads', 8:'Eight equal uploads at the mesh target'}
@@ -27,11 +33,14 @@ def pattern_controls():
     choices=''.join(f'<label title="{K_NAMES[k]}"><input type="checkbox" name="k" value="{k}" checked> {k}×</label>' for k in MULTIPLIERS)
     return f'<fieldset class="patterns" id="patterns"><legend>Proposer upload pattern</legend>{choices}</fieldset>'
 
+def signature_control(section):
+    return f"""<label class="pick">Signature size <select id="{section}Size" aria-controls="headline comparison afterMiss verdict decision primarydecision">
+<option value="both">Both sizes</option><option value="1894">1,894 B</option><option value="2200">2,200 B</option></select></label>"""
+
 def summary_controls(section):
-    expand_id, size_id, table = ('expand','headlineSize','headline') if section=='headline' else ('expandConclusion','conclusionSize','comparison')
+    expand_id, table = ('expand','headline') if section=='headline' else ('expandConclusion','comparison')
     return f"""<div class="line summary-controls">
-<label class="pick">Signature size <select id="{size_id}" aria-controls="headline comparison verdict decision primarydecision">
-<option value="both">Both sizes</option><option value="1894">1,894 B</option><option value="2200">2,200 B</option></select></label>
+{signature_control(section)}
 <label class="expand"><input type="checkbox" id="{expand_id}" aria-controls="{table}"> Show 10,000, 12,000 and 14,000</label></div>"""
 
 def panel_rows():
@@ -80,31 +89,54 @@ process.stdout.write(JSON.stringify(calculate(model,"""+json.dumps(defaults)+"))
 
 def build_timings(result):
     panel=panel_rows()
-    rows = []
+    rows, catchup = [], []
     for k in MULTIPLIERS:
         for u in UPLOADS:
             ordered = sorted(panel, key=lambda r:r['first_ms']+r['rank_gap_ms']-8*k*r['size_bytes']/(1000*u))
             for p in PERCENTILES:
                 ref = ordered[math.ceil(len(panel)*p/100)-1]
-                for n in SEATS:
-                    q = math.ceil(n/32)
+                scenarios = [(n, math.ceil(n/32), rows) for n in SEATS]
+                # The other two catch-up comparators already exist as ordinary rows
+                # at 8,192 (256 signatures) and 16,384 (512 signatures).
+                scenarios.append((CORE + ORBIT, FRESH + LATE_CORE, catchup))
+                for n, q, target in scenarios:
                     for fit,sig in VARIANTS:
                         kib = 32 + q*sig/1024
                         transfer = k*8*(kib*1024-ref['size_bytes'])/(1000*u)
                         co = result['fits'][f'{fit}_weighted/Local/p90']
                         spread = co['intercept_ms']+kib*co['ms_per_kib']
                         base = ref['first_ms']+ref['rank_gap_ms']+transfer+spread
-                        rows.append(dict(attesters=n, signatures=q, signature_bytes=sig, fit=fit,
+                        target.append(dict(attesters=n, signatures=q, signature_bytes=sig, fit=fit,
                             upload_mbps=u, kappa=k, block_pct=p, block_kib=kib, reference_slot=ref['slot'],
                             sample_bytes=ref['size_bytes'], first_ms=ref['first_ms'], import_gap_ms=ref['rank_gap_ms'],
                             extra_transfer_ms=transfer, spread_ms=spread, subtotal_ms=base))
-    return rows
+    return rows, catchup
+
+def write_catchup_csv(data, catchup, total):
+    """Paired comparisons at the published default percentile and CPU settings."""
+    rows = {}
+    for r in data + catchup:
+        if r['block_pct'] == 95 and r['signatures'] in (FRESH, 2*FRESH, FRESH+LATE_CORE):
+            key = tuple(r[k] for k in ('upload_mbps','kappa','signature_bytes','fit'))
+            rows.setdefault(key, {})[r['signatures']] = total(r)
+    assert len(rows) == 64
+    with (ROOT/'catchup_timings.csv').open('w', newline='') as out:
+        writer = csv.writer(out, lineterminator='\n')
+        writer.writerow(['upload_mbps','upload_multiplier','signature_bytes','propagation',
+                         'ordinary_256_ms','one_miss_all_512_ms',
+                         'one_miss_late_core_only_448_ms','modeled_saving_ms'])
+        for (u,k,sig,fit), times in sorted(rows.items()):
+            full, core = times[2*FRESH], times[FRESH+LATE_CORE]
+            assert times[FRESH] < core < full
+            writer.writerow([u,k,sig,FIT_NAMES[fit], *[round(t,3) for t in
+                            (times[FRESH],full,core,full-core)]])
 
 def summary(result, cost_table, notebook, events, check_source, spec):
-    data = build_timings(result)
+    data, catchup = build_timings(result)
     signing = result['crypto']['prepared_key_signing_ms']
     median, high = signing['p50_ms'], signing['p95_ms']
     def total(r,x=median,v=43):return r['subtotal_ms']+x+r['signatures']*v/1000
+    write_catchup_csv(data, catchup, total)
     with (ROOT/'timing_components.csv').open('w',newline='') as f:
         rows = [dict(**r,signing_allowance_ms=x,verify_us=v,verification_ms=v*r['signatures']/1000,
             total_ms=total(r,x,v),before_3000ms=total(r,x,v)<3000)
@@ -113,7 +145,7 @@ def summary(result, cost_table, notebook, events, check_source, spec):
         writer.writeheader()
         writer.writerows({**row, 'fit': FIT_NAMES[row['fit']]} for row in rows)
     limits=copy_limits(data,[median,high,0])
-    payload=json.dumps(dict(rows=data,limits=limits),separators=(',',':'))
+    payload=json.dumps(dict(rows=data,catchup=catchup,limits=limits),separators=(',',':'))
     style=(ROOT/'timing_summary.css').read_text()
     script=(ROOT/'timing_summary.js').read_text()
     view=initial_view(script,payload,median)
@@ -125,9 +157,10 @@ def summary(result, cost_table, notebook, events, check_source, spec):
 <main>
 <header><div class="kicker">Ethereum &nbsp; / &nbsp; PQ-Orbit</div>
 <h1>PQ-Orbit block timing for 8,192 vs 16,384 attesters at <span>15, 25 and 50 Mbps</span></h1>
-<p class="byline">By <strong>Fei Wu</strong> &nbsp;·&nbsp; <time datetime="2026-12-11">11 December 2026</time></p>
+<p class="byline">By <strong>Fei Wu</strong> &nbsp;·&nbsp; Updated <time datetime="2026-12-13">13 December 2026</time></p>
 <p class="lead">Can a node import the consensus block within 3 seconds of slot start?</p>
-<p>Each estimate includes proposal, propagation and validation. The proposer’s uplink serves one transfer at <b>1×</b> or splits equally across two, four or eight simultaneous transfers at <b>2×</b>, <b>4×</b> or <b>8×</b>.</p>
+<p>These ordinary blocks carry one slot of votes. The proposer’s uplink serves one transfer at <b>1×</b> or splits equally across two, four or eight simultaneous transfers at <b>2×</b>, <b>4×</b> or <b>8×</b>.</p>
+<nav class="jump" aria-label="Report sections"><a href="#catchup">After one missed block</a><a href="#devnets">Devnet gossip changes</a><a href="#conclusion">Conclusion</a></nav>
 {summary_controls('headline')}
 <div class="tablewrap"><table id="headline" aria-label="Estimated seconds from slot start to block import by proposer upload speed">
 <thead><tr><th scope="col">Attesters<br>per epoch</th><th scope="col">Proposer upload pattern</th><th scope="col">15 Mbps</th><th scope="col">25 Mbps</th><th scope="col">50 Mbps</th></tr></thead>
@@ -138,6 +171,38 @@ def summary(result, cost_table, notebook, events, check_source, spec):
 <p class="fine">The percentile describes paired Sepolia events. The model holds propagation fixed for each size and fit, so it cannot estimate how often PQ blocks will be late.</p>
 <p class="fine"><a href="{EIP_7870}">EIP-7870</a> recommends <b>25 Mbps upload</b> for attesters and validators using MEV-Boost and <b>50 Mbps</b> for local block builders. We test 15 Mbps as a constrained uplink. Under <a href="{spec}gloas/validator.md#block-and-sidecar-proposal">Gloas</a>, the proposer still sends the consensus block when a builder supplies the payload. Actual proposer speeds are unknown.</p>
 </header>
+<section id="catchup">
+<div class="kicker">8,192 attesters per epoch</div>
+<h2>How long does the next block take after a miss?</h2>
+<p>After one missed proposal, the next block can carry <b>256 fresh votes plus 256 older votes</b>. Restricting the older votes to the Core reduces the expected total from <b>512 to 448</b>. Both cases keep fresh Core and Orbit votes.</p>
+<div class="line catch-controls">
+<label class="pick">Proposer upload<select id="catchSpeed" aria-controls="afterMiss">{''.join(f'<option value="{u}"{" selected" if u==25 else ""}>{u} Mbps</option>' for u in sorted(UPLOADS))}</select></label>
+<label class="pick">Upload pattern<select id="catchPattern" aria-controls="afterMiss">{''.join(f'<option value="{k}"{" selected" if k==2 else ""}>{k}×</option>' for k in MULTIPLIERS)}</select></label>
+{signature_control('catch')}
+</div>
+<div class="tablewrap"><table id="afterMiss" aria-label="Time from slot start to import for 8,192 attesters before and after one missed block">
+<thead><tr><th scope="col">Votes included</th><th scope="col" class="primary">Primary propagation fit</th><th scope="col" class="conservative">Conservative propagation fit</th></tr></thead>
+<tbody id="catchBody">{view['catchBody']}</tbody></table></div>
+<p class="take" id="catchResult" aria-live="polite">{view['catchResult']}</p>
+<p class="fine" id="catchInputs">{view['catchInputs']}</p>
+<p class="fine">The model reuses ordinary-slot timings after a miss. These estimates extrapolate beyond the observed block sizes. <a href="#settings" id="catchSettings">Change timing assumptions</a></p>
+<details><summary>Which votes can the proposer include?</summary>
+<p>The <a href="{ORBIT_SPEC}beacon-chain.md#L540-L541">draft split</a> gives 6,144 Core and 2,048 Orbit seats across 32 slots. An average slot has 192 Core votes and 64 Orbit votes. The mix varies by committee. Omitting 64 older signatures saves 118.4 KiB at 1,894 B or 137.5 KiB at 2,200 B.</p>
+<p><a href="{ORBIT_PR}5993">Proposal #5993</a> keeps late Orbit votes eligible and recommends prioritizing late Core votes that earn the target flag. We assume all eligible votes fit. <a href="{ORBIT_PR}5991">#5991</a>, <a href="{ORBIT_PR}5992">#5992</a> and <a href="{ORBIT_PR}5994">#5994</a> exclude late Orbit votes. They differ on penalties and rewards for a missed inclusion slot, with the same modeled block size. All four are alternatives under discussion.</p>
+<p>We assume all votes are available, no older backlog, at most 16 attestation groups and no signatures used for attester slashings. The <a href="{ORBIT_SPEC}beacon-chain.md#L492-L502">draft limit</a> is 1,024 signatures including attester slashings. At a hypothetical 16,384 seats, two full slots would use that entire budget.</p>
+<p>Only the included signature count changes. We reuse ordinary-slot proposal and import observations because timing after a miss has not been measured separately. Extra state processing, vote availability and large-block spread remain uncertain.</p>
+<p>Across the <a href="https://github.com/M1kuW1ll/pq-orbit-block-timing/blob/main/catchup_timings.csv">64 combinations at the default timing settings</a>, 17 fall below 3 s with all older votes and 20 with only older Core votes. The three crossings share one effective upload speed (25 Mbps at 2×, 50 at 4× or 100 at 8×), the primary propagation fit and 2,200 B signatures. These counts describe the settings tested and cannot estimate the network success rate.</p>
+</details>
+</section>
+<section id="devnets">
+<h2>Do the devnet gossip changes affect these times?</h2>
+<p><b>We keep both propagation fits and all four upload patterns.</b> The <a href="{DEVNETS}">devnet comparison</a> changes how nodes share aggregate proofs. Devnet 2 used GossipSub, devnet 3 used WOOF over Waggle, and devnet 4 tests Waggle with announce and pull (WAP).</p>
+<p>The <a href="{ORBIT_SPEC}p2p-interface.md#L48-L66">PQ-Orbit draft</a> drops the aggregate-proof topic. Nodes receive individual votes on one subnet. The proposer includes their signatures in a <a href="{ORBIT_SPEC}p2p-interface.md#L198-L225">consensus block sent over GossipSub</a>. A faster proof transfer gives us no measured reduction in block upload time or spread.</p>
+<details><summary>What would justify changing the model?</summary>
+<p><a href="https://github.com/ethpandaops/pq-devnets/pull/98">WAP telemetry</a> tracks proof requests and suppression. An announcement to several peers does not mean the proposer sends that many full blocks. Vote traffic can still compete for bandwidth and affect which votes arrive before proposal.</p>
+<p>A <a href="https://github.com/Nashatyrev/jvm-libp2p/blob/waggle-proof-broadcast-vs-gossip/pq-gasper-concat-signatures.md">separate simulation</a> split the block itself into pieces. Peers could relay pieces before receiving the whole block, overlapping upload and spread. To model that design we would measure publication, first complete receipt, 90% complete receipt and import across repeated slots at each proposer speed, with ordinary and catch-up blocks measured separately.</p>
+</details>
+</section>
 <section aria-label="Estimated total time">
 <div class="line"><h2 id="detailtitle">{view['detailtitle']}</h2><a href="#settings" id="settingslink">Change assumptions</a></div>
 <div class="multibar">{pattern_controls()}<a href="#conclusion">Compare all three speeds</a></div>
@@ -153,12 +218,12 @@ def summary(result, cost_table, notebook, events, check_source, spec):
 <p class="take" id="take">{view['take']}</p>
 <p class="inputs" id="inputs">{view['inputs']}</p>
 <details class="settings" id="settings"><summary>Change the timing assumptions</summary>
-<form id="form"><label>Proposer upload<select name="up">{''.join(f'<option value="{speed}"{" selected" if speed==25 else ""}>{label}</option>' for speed,label in UPLOAD_OPTIONS)}</select></label>
+<form id="form"><label>Proposer upload<select name="up" id="detailSpeed">{''.join(f'<option value="{speed}"{" selected" if speed==25 else ""}>{label}</option>' for speed,label in UPLOAD_OPTIONS)}</select></label>
 <label>Extra signing time<select name="sign"><option value="{median}">58.9 ms · median proxy</option><option value="{high}">234.1 ms · p95 proxy</option><option value="0">0 ms · no increment</option></select></label>
 <label>Verification per vote<select name="verify"><option value="43">43 µs</option><option value="26">26 µs</option><option value="0">0 µs · cached</option></select></label>
 <label>Sepolia timing percentile<select name="percent"><option value="95">95th</option><option value="90">90th</option><option value="99">99th</option></select></label></form>
 <button id="reset" type="button">Reset timing settings</button>
-<p class="fine">Upload speed controls the two detailed tables. The headline and conclusion compare 15, 25 and 50 Mbps. Signing, verification and percentile settings also update the copy limits, which are independent of the selected upload pattern.</p></details>
+<p class="fine">Upload speed controls the two detailed tables and the missed-block comparison. The headline and conclusion compare 15, 25 and 50 Mbps. Signing, verification and percentile settings also update the copy limits, which are independent of the selected upload pattern.</p></details>
 </section>
 <section id="breakdown">
 <div class="line"><h2>Where the time goes</h2><label class="pick">Signature size <select id="bytes"><option value="1894">1,894 B</option><option value="2200">2,200 B</option></select></label></div>
@@ -177,7 +242,7 @@ def summary(result, cost_table, notebook, events, check_source, spec):
 <dt>Proposer signing <span>Benchmark proxy</span></dt>
 <dd>We timed 256 prepared-key signatures on an Apple M4 Pro. The median was 58.9 ms and the p95 was 234.1 ms. The code produced 2,404-byte signatures, so these values are illustrative allowances for extra proposer work. The existing Sepolia proposal time is already in first gossip.</dd>
 <dt>Proposer upload <span>Calculated</span></dt>
-<dd>We assume one slot of earlier votes. We divide the attester count per epoch by 32 and round up to get signatures per block, then add 32 KiB of other data. We subtract the observed Sepolia block size and divide the extra bits by the proposer’s upload speed. Equal sharing between simultaneous transfers multiplies that time. <a href="#upload">See how much sharing fits within 3 s.</a></dd>
+<dd>For ordinary blocks we divide the attester count per epoch by 32 and round up. The <a href="#catchup">missed-block comparison</a> also includes eligible older votes. We add 32 KiB of other data, subtract the observed Sepolia block size and divide the extra bits by the proposer’s upload speed. Equal sharing between simultaneous transfers multiplies that time. <a href="#upload">See how much sharing fits within 3 s.</a></dd>
 <dt>Propagation after first gossip <span>Extrapolated</span></dt>
 <dd>Both propagation fits come from <a href="{notebook}">Toni’s Local block analysis</a>. They fit the median time within each size group from first gossip to 90% gossip coverage. The spread stays fixed across Sepolia slots for each scenario. The primary propagation fit gives larger block-size groups more weight. The conservative propagation fit also gives more weight to groups with more observations. It yields longer times at the sizes shown here. For compressed size S in KiB, the estimates are <b>537.53 + 0.59877 × S</b> and <b>216.53 + 1.96198 × S</b> milliseconds, respectively. Each replaces the small block’s observed spread.</dd>
 <dt>Signature verification <span>Calculated from benchmarks</span></dt>
@@ -204,17 +269,18 @@ def summary(result, cost_table, notebook, events, check_source, spec):
 <dd>For each observed slot, subtract first gossip, the import gap, typical spread, extra proposer signing and vote checks from 3,000 ms. Divide the time left by the upload time for one extra copy. At p95 we take the 43,687th largest of 45,986 limits. This calculation also covers fractional multipliers and values above 8×. It holds the subsequent spread fixed even though a different relay design could change it.</dd>
 </dl></details>
 </section>
-<details><summary>Bandwidth, storage and missed slots</summary>
+<details><summary>Bandwidth and storage for ordinary slots</summary>
 <p>At 1,894 bytes, doubling the attesting set adds 473.5 KiB per ordinary block, 0.671 Mbps in average unique consensus messages and 1.27 TB per year in raw vote signatures.</p>
 {cost_table}
 <p class="fine">Bandwidth counts one copy per message over a 12 s slot. The timing multiplier leaves unique bytes and storage unchanged. PTC means payload timeliness committee. Actual network traffic adds duplicates and protocol overhead. Storage assumes every vote is included once and retained.</p>
-<p>After one missed slot, an 8k block can carry 512 votes, the same volume as an ordinary 16k block. At 16k, two slots of votes can fill the 1,024-signature limit. These larger catch-up blocks are outside the ordinary ranges above.</p></details>
+</details>
 <section class="conclusion" id="conclusion">
 <div id="conclusionlabel" class="kicker">{view['conclusionlabel']}</div>
 <h2>Which attester counts fit within 3 seconds?</h2>
 {summary_controls('conclusion')}
 <p id="decision">{view['decision']}</p>
 <p id="primarydecision">{view['primarydecision']}</p>
+<p id="catchConclusion">{view['catchConclusion']}</p>
 <div class="tablewrap"><table id="comparison" aria-label="Time to import by propagation fit and proposer upload speed">
 <thead><tr><th rowspan="2" scope="col">Attesters<br>per epoch</th><th rowspan="2" scope="col">Proposer upload pattern</th>
 <th colspan="3" scope="colgroup" class="primary">Primary propagation fit</th><th colspan="3" scope="colgroup" class="conservative">Conservative propagation fit</th></tr>

@@ -15,7 +15,7 @@ const cell=vals=>'<td class="'+style(vals)+'">'+(vals.length===1?sec(vals[0]):ba
 const copies=k=>k<=0?'None':k<1?'&lt;1×':k.toFixed(1)+'×';
 const copyPair=(a,b)=>a<=0?'None':a<1&&b>0?'&lt;1×':copies(a)+' / '+copies(b);
 const margin=t=>at(t)?'at deadline':(t>3000?'−':'+')+fmt(Math.round(Math.abs(3000-t)))+' ms';
-function calculate(model,{up:u,percent:p,sign:x,verify:v,bytes:s,ks,size="both"}){
+function calculate(model,{up:u,percent:p,sign:x,verify:v,bytes:s,ks,size="both",catchPattern=2}){
   const view={};
   const label=patterns(ks);
   const active=model.rows.filter(r=>r.block_pct===p);
@@ -91,7 +91,42 @@ function calculate(model,{up:u,percent:p,sign:x,verify:v,bytes:s,ks,size="both"}
     return 'the '+names[fit]+' allows about '+copies(a)+' with 1,894 B and '+copies(b)+' with 2,200 B';
   };
   view.copyexample='<strong>At 25 Mbps with 8,192 attesters,</strong> '+explain(8192,'count')+'. At 16,384, '+explain(16384,'count')+', while '+explain(16384,'tail')+'.';
-  view.detailtitle='Time to import at '+u+' Mbps';
+  // One missed proposal. The 512-signature case has the same bytes and
+  // verification work as an ordinary block at 16,384 seats.
+  const coreRows=model.catchup.filter(r=>r.upload_mbps===u&&r.block_pct===p&&
+    r.kappa===catchPattern&&include(r));
+  const catchRows=fits.map(fit=>{
+    const ordinary=selectedTimes(8192,u,catchPattern,fit);
+    const full=cases(16384,u,catchPattern,fit);
+    const reduced=full.map(r=>coreRows.find(c=>c.fit===fit&&c.signature_bytes===r.signature_bytes));
+    return {ordinary,full:full.map(total),reduced:reduced.map(total),
+      saved:full.map((r,i)=>total(r)-total(reduced[i]))};
+  });
+  const saveRange=xs=>[...new Set(xs.map(Math.round))].join('–')+' ms';
+  const catchRow=(name,q,field)=>'<tr><th scope="row">'+name+'<small>'+q+' signatures</small></th>'+
+    catchRows.map(r=>cell(r[field])).join('')+'</tr>';
+  view.catchBody=catchRow('Ordinary block',256,'ordinary')+
+    catchRow('Fresh + all older votes',512,'full')+catchRow('Fresh + older Core votes',448,'reduced')+
+    '<tr class="saving"><th scope="row">Time saved after a miss</th>'+
+    catchRows.map(r=>'<td>'+saveRange(r.saved)+'</td>').join('')+'</tr>';
+  const result=i=>{
+    const times=catchRows[i].reduced;
+    if(times.some(at))return 'reaches the 3 s boundary';
+    if(times.every(before))return 'stays under 3 s';
+    if(times.every(t=>t>3000))return 'exceeds 3 s';
+    return 'stays under 3 s only at 1,894 B';
+  };
+  const setting=u+' Mbps and '+catchPattern+'×';
+  view.catchResult='With 448 signatures at '+setting+', the conservative propagation fit '+
+    result(1)+' and the primary propagation fit '+result(0)+'.';
+  view.catchInputs=(bothSizes?'Both signature sizes':sizeName+' signatures')+' · '+view.baseline+
+    '. Savings compare 512 and 448 signatures at the same settings.';
+  const showTimes=xs=>xs.length===1?sec(xs[0]):band(xs);
+  const change=r=>showTimes(r.full)+' to '+showTimes(r.reduced);
+  view.catchConclusion='<strong><a href="#catchup">After one missed block</a> · 8,192 attesters</strong> · At '+
+    setting+', keeping only Core votes from the older slot reduces the conservative propagation fit estimate from '+
+    change(catchRows[1])+'. The primary propagation fit estimate falls from '+change(catchRows[0])+'.';
+  view.detailtitle='Ordinary blocks at '+u+' Mbps';
   view.timesbody=timingRows(ks,(n,k)=>values(n,u,k).map(t=>cell([t])).join(''));
   const take=k=>{
     const pair=values(8192,u,k,'count');
@@ -164,11 +199,20 @@ function render(){
   const ks=choices.filter(c=>c.checked).map(c=>+c.value);
   for(const c of choices)c.disabled=c.checked&&ks.length===1;
   const view=calculate(model,{up:+f.get('up'),percent:+f.get('percent'),sign:+f.get('sign'),
-    verify:+f.get('verify'),bytes:+get('bytes').value,ks,size:get('headlineSize').value});
+    verify:+f.get('verify'),bytes:+get('bytes').value,ks,size:get('headlineSize').value,
+    catchPattern:+get('catchPattern').value});
+  get('catchSpeed').value=f.get('up');
   for(const [id,value] of Object.entries(view))get(id).innerHTML=value;
 }
 form.addEventListener('change',render);
-get('settingslink').addEventListener('click',()=>{get('settings').open=true;});
+for(const id of ['settingslink','catchSettings']){
+  get(id).addEventListener('click',()=>{get('settings').open=true;});
+}
+get('catchSpeed').addEventListener('change',()=>{
+  get('detailSpeed').value=get('catchSpeed').value;
+  render();
+});
+get('catchPattern').addEventListener('change',render);
 get('bytes').addEventListener('change',render);
 get('patterns').addEventListener('change',render);
 for(const [toggle,table] of [['expand','headline'],['expandConclusion','comparison']]){
@@ -176,10 +220,11 @@ for(const [toggle,table] of [['expand','headline'],['expandConclusion','comparis
   get(toggle).addEventListener('change',sync);
   sync();
 }
-for(const id of ['headlineSize','conclusionSize']){
+const sizeControls=['headlineSize','catchSize','conclusionSize'];
+for(const id of sizeControls){
   get(id).addEventListener('change',()=>{
     const size=get(id).value;
-    get('headlineSize').value=get('conclusionSize').value=size;
+    for(const selector of sizeControls)get(selector).value=size;
     if(size!=='both')get('bytes').value=size;
     render();
   });
@@ -187,7 +232,8 @@ for(const id of ['headlineSize','conclusionSize']){
 get('reset').addEventListener('click',()=>{
   form.reset();
   for(const c of get('patterns').querySelectorAll('input'))c.checked=true;
-  get('headlineSize').value=get('conclusionSize').value='both';
+  for(const selector of sizeControls)get(selector).value='both';
+  get('catchPattern').value='2';
   get('bytes').value='1894';
   render();
 });

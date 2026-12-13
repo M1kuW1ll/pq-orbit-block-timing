@@ -5,11 +5,13 @@ const vm = require('node:vm');
 
 const html = fs.readFileSync('index.html', 'utf8');
 const data = html.match(/id="timingData">(.+?)<\/script>/s)[1];
-const {rows, limits} = JSON.parse(data);
+const {rows, limits, catchup} = JSON.parse(data);
 const script = fs.readFileSync('timing_summary.js', 'utf8');
 assert(html.includes('<script>' + script + '</script>'));
 assert(html.includes('<style>' + fs.readFileSync('timing_summary.css', 'utf8') + '</style>'));
 assert.equal(rows.length, 960);
+assert.equal(catchup.length, 192);
+assert(catchup.every(r => r.attesters === 8192 && r.signatures === 448));
 assert.equal(Object.keys(limits).length, 27);
 
 // Supply just the form events and DOM properties used by the standalone report.
@@ -31,7 +33,11 @@ el.patterns.querySelectorAll = () => choices;
 el.form.reset = () => { settings = {...initial}; };
 el.timingData.textContent = data;
 el.bytes.value = '1894';
-el.headlineSize.value = el.conclusionSize.value = 'both';
+el.headlineSize.value = el.conclusionSize.value = el.catchSize.value = 'both';
+el.catchPattern.value = '2';
+Object.defineProperty(el.detailSpeed,'value',{
+  get:()=>String(settings.up), set:value=>{settings.up=+value;}
+});
 vm.runInNewContext(script, {
   document: {getElementById: id => el[id]},
   FormData: class {get(key) {return settings[key];}}
@@ -74,6 +80,7 @@ for (const percent of [90,95,99]) for (const sign of [initial.sign,234.11485375,
     control.change();
     assert.equal(el.headlineSize.value,size);
     assert.equal(el.conclusionSize.value,size);
+    assert.equal(el.catchSize.value,size);
     assert.deepEqual(counts(),[8,8]);
     const headline=[], comparison=[];
     for (const n of seats) for (const k of patterns) {
@@ -93,6 +100,61 @@ for (const percent of [90,95,99]) for (const sign of [initial.sign,234.11485375,
   }
 }
 el.reset.click();
+assert.equal(el.catchPattern.value,'2');
+assert.equal(+el.catchSpeed.value,25);
+assert.deepEqual(cells(el.catchBody),['2.23–2.32 s','2.59–2.79 s',
+  '2.83–3.02 s','3.84–4.25 s','2.68–2.85 s','3.53–3.88 s']);
+assert(el.catchBody.innerHTML.includes('151–175 ms'));
+assert(el.catchBody.innerHTML.includes('313–363 ms'));
+const csv=fs.readFileSync('catchup_timings.csv','utf8').trim().split(/\r?\n/).slice(1).map(line=>line.split(','));
+assert.equal(csv.length,64);
+const params=JSON.parse(fs.readFileSync('data/parameters.json','utf8'));
+// Independently compute the time removed by omitting 64 older votes.
+for(const up of [15,25,50,100])for(const k of patterns){
+  el.catchSpeed.value=String(up);
+  el.catchSpeed.change();
+  assert.equal(+el.detailSpeed.value,up);
+  el.catchPattern.value=String(k);
+  el.catchPattern.change();
+  for(const size of ['1894','2200','both']){
+    el.catchSize.value=size;
+    el.catchSize.change();
+    const expected=[[],[],[]];
+    for(const fit of ['tail','count']){
+      const series=[[],[],[]];
+      const slope=params.fits[fit+'_weighted/Local/p90'].ms_per_kib;
+      for(const sig of [1894,2200]){
+        if(size!=='both'&&+size!==sig)continue;
+        const same=r=>r.upload_mbps===up && r.kappa===k && r.block_pct===95 && r.fit===fit && r.signature_bytes===sig;
+        const ordinary=rows.find(r=>same(r)&&r.signatures===256);
+        const full=rows.find(r=>same(r)&&r.signatures===512);
+        const core=catchup.find(same);
+        assert.equal(core.block_kib,32+448*sig/1024);
+        assert.equal(core.reference_slot,full.reference_slot);
+        const saved=64*(sig*(k*8/(1000*up)+slope/1024)+0.043);
+        const time=r=>r.subtotal_ms+initial.sign+r.signatures*0.043;
+        assert(Math.abs(time(full)-time(core)-saved)<1e-6);
+        const times=[time(ordinary),time(full),time(core)];
+        times.forEach((t,i)=>series[i].push(t));
+        const label=fit==='tail'?'Primary propagation fit':'Conservative propagation fit';
+        const entry=csv.find(([u,m,b,f])=>+u===up&&+m===k&&+b===sig&&f===label);
+        [...times,saved].forEach((value,i)=>assert(Math.abs(value-entry[4+i])<0.000501));
+      }
+      series.forEach((values,i)=>expected[i].push(summary(values)));
+    }
+    assert.deepEqual(cells(el.catchBody),expected.flat());
+    assert(el.catchConclusion.innerHTML.includes(up+' Mbps and '+k+'×'));
+    checks+=6;
+  }
+}
+settings={...settings,up:50,percent:90,verify:0,sign:0};
+el.form.change();
+assert.equal(+el.catchSpeed.value,50);
+assert(el.catchInputs.innerHTML.includes('p90'));
+assert(el.catchInputs.innerHTML.includes('0 µs per check'));
+el.reset.click();
+assert.equal(el.catchPattern.value,'2');
+assert.equal(+el.catchSpeed.value,25);
 assert(el.verdict.innerHTML.includes('3.18 s'));
 assert(el.verdict.innerHTML.includes('2.51–2.65 s'));
 assert(el.verdict.innerHTML.includes('2.83 s'));
@@ -102,4 +164,4 @@ for(let mask=1;mask<16;mask++) {
   assert.equal(cells(el.timesbody).length,20*choices.filter(c=>c.checked).length);
   assert.deepEqual(counts(),[8,8]);
 }
-console.log('Passed '+checks+' timing cell checks, signature selectors, independent row toggles and all 15 upload filters.');
+console.log('Passed '+checks+' timing cell checks, all 64 catch-up CSV rows, signature selectors, independent row toggles and all 15 upload filters.');

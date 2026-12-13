@@ -22,9 +22,39 @@ Estimated seconds from slot start to consensus block import for ordinary slots. 
 
 The multiplier describes the delay until the first complete transfer if concurrent uploads share the proposer’s uplink equally. The model does not measure how a real proposer schedules transfers. [EIP-7870](https://eips.ethereum.org/EIPS/eip-7870#bandwidth) provides the 25 and 50 Mbps reference speeds. The report also covers 15 and 100 Mbps.
 
+## After one missed block
+
+With 8,192 attesters, the next proposer can include 256 fresh votes plus 256 older votes. The [draft split](https://github.com/ethereum/consensus-specs/blob/db79612ac83480ac57630f7dd2828418689a12c7/specs/_features/pq/beacon-chain.md#L540-L541) assigns 6,144 Core and 2,048 Orbit seats across 32 slots. Restricting the older votes to the Core leaves 192 older signatures on average. Both policies keep all 256 fresh votes.
+
+At **25 Mbps and 2×**, these are estimated times from slot start to import across the two signature sizes.
+
+| Included signatures | Primary propagation fit | Conservative propagation fit |
+| --- | ---: | ---: |
+| Ordinary block · 256 | 2.23–2.32 s | 2.59–2.79 s |
+| Fresh + all older votes · 512 | 2.83–3.02 s | 3.84–4.25 s |
+| Fresh + older Core votes · 448 on average | 2.68–2.85 s | 3.53–3.88 s |
+| Time saved by excluding older Orbit votes | 151–175 ms | 313–363 ms |
+
+The conservative propagation fit remains above 3 s at both sizes. The primary propagation fit moves below 3 s at 2,200 B, though the original estimate is very close to the deadline. Each saving holds the signature size and fit fixed.
+
+[Proposal #5993](https://github.com/ethereum/consensus-specs/pull/5993) leaves late Orbit votes eligible and recommends prioritizing late Core votes that earn the target flag. [#5991](https://github.com/ethereum/consensus-specs/pull/5991), [#5992](https://github.com/ethereum/consensus-specs/pull/5992) and [#5994](https://github.com/ethereum/consensus-specs/pull/5994) exclude late Orbit votes and differ in how they treat missed rewards and penalties. These are alternative drafts.
+
+The comparison assumes all eligible votes are available and fit the attestation group limit, with no slashing signatures or earlier backlog. At a hypothetical 16,384 seats, two full slots would fill the [1,024-signature limit](https://github.com/ethereum/consensus-specs/blob/db79612ac83480ac57630f7dd2828418689a12c7/specs/_features/pq/beacon-chain.md#L492-L502) before slashings. The model varies the signature count, reusing ordinary-slot proposal and import observations. We have no separate measurements of post-miss processing or propagation at these sizes.
+
+[Explore the missed-block comparison](https://m1kuw1ll.github.io/pq-orbit-block-timing/#catchup) or [download the 64 default scenarios](catchup_timings.csv). With all older votes, 17 cases fall below 3 s. With only older Core votes, 20 do. The three crossings represent the same effective uplink of 12.5 Mbps per transfer at 25 Mbps / 2×, 50 Mbps / 4× and 100 Mbps / 8×. All three use the primary propagation fit and 2,200 B signatures. These are sensitivity cases, with no probability weights.
+
+## What the devnet gossip changes tell us
+
+The [ethPandaOps transport comparison](https://github.com/ethpandaops/pq-devnets/blob/ad52e53727e8b510d86f36c987ad71217b77149f/md/pq-devnet-4.md#L7-L25) changes aggregate proof delivery from GossipSub on devnet 2 to WOOF over Waggle on devnet 3 and announce and pull (WAP) on devnet 4. [WAP telemetry](https://github.com/ethpandaops/pq-devnets/pull/98) tracks proof requests and suppression.
+
+The [PQ-Orbit networking draft](https://github.com/ethereum/consensus-specs/blob/db79612ac83480ac57630f7dd2828418689a12c7/specs/_features/pq/p2p-interface.md#L48-L66) removes the aggregate-proof topic, uses one subnet for individual votes and retains [GossipSub for the consensus block](https://github.com/ethereum/consensus-specs/blob/db79612ac83480ac57630f7dd2828418689a12c7/specs/_features/pq/p2p-interface.md#L198-L225). We keep both block propagation fits and the 1×, 2×, 4× and 8× upload assumptions. Proof announcements do not measure concurrent block uploads. Vote traffic may still compete for bandwidth or affect which votes are ready.
+
+If the block itself is sent in pieces, as in [Nashatyrev’s simulation](https://github.com/Nashatyrev/jvm-libp2p/blob/waggle-proof-broadcast-vs-gossip/pq-gasper-concat-signatures.md), relay and upload can overlap. Recalibration would need publication, first complete receipt, 90% complete receipt and import times across repeated slots and proposer speeds.
+
 ## Explore the estimates
 
-- Choose both signature sizes, 1,894 B or 2,200 B. The headline and conclusion share this selection. Each table has its own checkbox to reveal 10,000, 12,000 and 14,000 attesters.
+- Choose both signature sizes, 1,894 B or 2,200 B. The headline, missed-block table and conclusion share this selection. The headline and conclusion each have a checkbox to reveal 10,000, 12,000 and 14,000 attesters.
+- The missed-block comparison shares the detailed upload speed and has its own upload pattern selector. It opens at 25 Mbps and 2×.
 - Filter the detailed timing and component tables by upload pattern. Both summary tables always show all four patterns.
 - Adjust extra proposer signing time, verification cost, upload speed and the Sepolia timing percentile. The copy limits show how much upload delay each scenario can absorb before reaching 3 s.
 
@@ -45,7 +75,7 @@ python3 -m venv .venv
 node test.js
 ```
 
-The build writes `index.html` and `timing_components.csv`. It verifies the two regressions and checks the copy limits against the slot-level timing calculation. The tests check the report’s initial rendering, both intermediate-count controls, all signature selections and all nonempty combinations of upload filters.
+The build writes `index.html`, `catchup_timings.csv` and the local `timing_components.csv`. It verifies the two regressions and checks the copy limits against the slot-level timing calculation. The tests check the report’s initial rendering, both intermediate-count controls, all signature selections, all nonempty combinations of upload filters and the 64 catch-up comparisons. The CSV uses Sepolia p95, 58.9 ms of extra proposer signing and 43 µs per vote check.
 
 ## Inputs and provenance
 

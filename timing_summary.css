@@ -153,3 +153,32 @@ footer{margin-top:20px;padding:18px 0 10px;border-top:1px solid #cbd9d6}
   #afterMiss td{white-space:normal}
 }
 @media print{.jump{display:none}#catchup{break-inside:avoid}}
+#capacityTable .tail{background:#e1f1ec;color:#145948}
+#capacityTable .count{background:#e6eef9;color:#2b4d7e}
+#capacityTable td:nth-child(3){color:#125e53;background:#f1f7f5}
+#capacityTable td.late{color:#91401d;background:#fff2e9}
+#capacityTable thead th{white-space:normal}
+@media(max-width:760px){
+  #capacityTable td,#capacityTable th{font-size:12px;padding:8px 6px}
+  #capacityTable th:first-child{position:sticky;left:0;max-width:110px}
+}
+@media print{#capacity{break-inside:avoid}#capacityTable th,#capacityTable td{font-size:9pt;padding:5px}}
+#capacityGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,410px),1fr));gap:12px}
+#capacityGrid caption{padding:9px 10px;text-align:left;font-weight:680;color:#145948;background:#edf7f3}
+#capacityGrid th,#capacityGrid td{text-align:center;padding:6px 3px;font-size:13px}
+#capacityGrid td{padding:0}
+#capacityGrid button{width:100%;height:40px;padding:3px;color:#29475f;text-decoration:none;font:inherit;font-variant-numeric:tabular-nums}
+#capacityGrid button b{color:#145948}
+#capacityGrid button:hover{background:#e5f2ee}
+#capacityGrid button[aria-pressed=true]{background:#126554;color:white}
+#capacityGrid button[aria-pressed=true] b{color:white}
+#capacityGrid button:focus-visible{outline:3px solid #c07b21;outline-offset:-3px}
+#capacitySetting{font-weight:550;margin:10px 0}
+@media(max-width:440px){
+  #capacityGrid th,#capacityGrid td{font-size:clamp(11px,3.1vw,13px)}
+  #capacityGrid button{padding:2px 1px;height:44px}
+  #capacityTable{table-layout:fixed}
+  #capacityTable th,#capacityTable td{white-space:normal;overflow-wrap:anywhere;font-size:11px;padding:7px 3px}
+  #capacityTable th:first-child{width:22%}
+}
+@media print{#capacityGrid{grid-template-columns:repeat(2,minmax(0,1fr))}#capacityGrid th,#capacityGrid td{font-size:8pt}#capacityGrid button{height:23px}}

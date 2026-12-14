@@ -156,16 +156,45 @@ footer{margin-top:20px;padding:18px 0 10px;border-top:1px solid #cbd9d6}
   #afterMiss td{white-space:normal}
 }
 @media print{.jump{display:none}#catchup{break-inside:avoid}}
+#capacityTable .tail{background:#e1f1ec;color:#145948}
+#capacityTable .count{background:#e6eef9;color:#2b4d7e}
+#capacityTable td:nth-child(3){color:#125e53;background:#f1f7f5}
+#capacityTable td.late{color:#91401d;background:#fff2e9}
+#capacityTable thead th{white-space:normal}
+@media(max-width:760px){
+  #capacityTable td,#capacityTable th{font-size:12px;padding:8px 6px}
+  #capacityTable th:first-child{position:sticky;left:0;max-width:110px}
+}
+@media print{#capacity{break-inside:avoid}#capacityTable th,#capacityTable td{font-size:9pt;padding:5px}}
+#capacityGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,410px),1fr));gap:12px}
+#capacityGrid caption{padding:9px 10px;text-align:left;font-weight:680;color:#145948;background:#edf7f3}
+#capacityGrid th,#capacityGrid td{text-align:center;padding:6px 3px;font-size:13px}
+#capacityGrid td{padding:0}
+#capacityGrid button{width:100%;height:40px;padding:3px;color:#29475f;text-decoration:none;font:inherit;font-variant-numeric:tabular-nums}
+#capacityGrid button b{color:#145948}
+#capacityGrid button:hover{background:#e5f2ee}
+#capacityGrid button[aria-pressed=true]{background:#126554;color:white}
+#capacityGrid button[aria-pressed=true] b{color:white}
+#capacityGrid button:focus-visible{outline:3px solid #c07b21;outline-offset:-3px}
+#capacitySetting{font-weight:550;margin:10px 0}
+@media(max-width:440px){
+  #capacityGrid th,#capacityGrid td{font-size:clamp(11px,3.1vw,13px)}
+  #capacityGrid button{padding:2px 1px;height:44px}
+  #capacityTable{table-layout:fixed}
+  #capacityTable th,#capacityTable td{white-space:normal;overflow-wrap:anywhere;font-size:11px;padding:7px 3px}
+  #capacityTable th:first-child{width:22%}
+}
+@media print{#capacityGrid{grid-template-columns:repeat(2,minmax(0,1fr))}#capacityGrid th,#capacityGrid td{font-size:8pt}#capacityGrid button{height:23px}}
 </style></head><body>
 <main>
 <header><div class="kicker">Ethereum &nbsp; / &nbsp; PQ-Orbit</div>
 <h1>PQ-Orbit block timing for 8,192 vs 16,384 attesters at <span>15, 25 and 50 Mbps</span></h1>
-<p class="byline">By <strong>Fei Wu</strong> &nbsp;·&nbsp; Updated <time datetime="2026-12-13">13 December 2026</time></p>
+<p class="byline">By <strong>Fei Wu</strong> &nbsp;·&nbsp; Updated <time datetime="2026-12-14">14 December 2026</time></p>
 <p class="lead">Can a node import the consensus block within 3 seconds of slot start?</p>
 <p>These ordinary blocks carry one slot of votes. The proposer’s uplink serves one transfer at <b>1×</b> or splits equally across two, four or eight simultaneous transfers at <b>2×</b>, <b>4×</b> or <b>8×</b>.</p>
-<nav class="jump" aria-label="Report sections"><a href="#catchup">After one missed block</a><a href="#devnets">Devnet gossip changes</a><a href="#conclusion">Conclusion</a></nav>
+<nav class="jump" aria-label="Report sections"><a href="#catchup">After one missed block</a><a href="#capacity">Signature capacity</a><a href="#devnets">Devnet gossip changes</a><a href="#conclusion">Conclusion</a></nav>
 <div class="line summary-controls">
-<label class="pick">Signature size <select id="headlineSize" aria-controls="headline comparison afterMiss verdict decision primarydecision">
+<label class="pick">Signature size <select id="headlineSize" aria-controls="headline comparison afterMiss capacityGrid capacityTable verdict decision primarydecision">
 <option value="both">Both sizes</option><option value="1894">1,894 B</option><option value="2200">2,200 B</option></select></label>
 <label class="expand"><input type="checkbox" id="expand" aria-controls="headline"> Show 10,000, 12,000 and 14,000</label></div>
 <div class="tablewrap"><table id="headline" aria-label="Estimated seconds from slot start to block import by proposer upload speed">
@@ -182,9 +211,9 @@ footer{margin-top:20px;padding:18px 0 10px;border-top:1px solid #cbd9d6}
 <h2>How long does the next block take after a miss?</h2>
 <p>After one missed proposal, the next block can carry <b>256 fresh votes plus 256 older votes</b>. Restricting the older votes to the Core reduces the expected total from <b>512 to 448</b>. Both cases keep fresh Core and Orbit votes.</p>
 <div class="line catch-controls">
-<label class="pick">Proposer upload<select id="catchSpeed" aria-controls="afterMiss"><option value="15">15 Mbps</option><option value="25" selected>25 Mbps</option><option value="50">50 Mbps</option><option value="100">100 Mbps</option></select></label>
-<label class="pick">Upload pattern<select id="catchPattern" aria-controls="afterMiss"><option value="1">1×</option><option value="2" selected>2×</option><option value="4">4×</option><option value="8">8×</option></select></label>
-<label class="pick">Signature size <select id="catchSize" aria-controls="headline comparison afterMiss verdict decision primarydecision">
+<label class="pick">Proposer upload<select id="catchSpeed" aria-controls="afterMiss capacityGrid capacityTable"><option value="15">15 Mbps</option><option value="25" selected>25 Mbps</option><option value="50">50 Mbps</option><option value="100">100 Mbps</option></select></label>
+<label class="pick">Upload pattern<select id="catchPattern" aria-controls="afterMiss capacityGrid capacityTable"><option value="1">1×</option><option value="2" selected>2×</option><option value="4">4×</option><option value="8">8×</option></select></label>
+<label class="pick">Signature size <select id="catchSize" aria-controls="headline comparison afterMiss capacityGrid capacityTable verdict decision primarydecision">
 <option value="both">Both sizes</option><option value="1894">1,894 B</option><option value="2200">2,200 B</option></select></label>
 </div>
 <div class="tablewrap"><table id="afterMiss" aria-label="Time from slot start to import for 8,192 attesters before and after one missed block">
@@ -195,10 +224,35 @@ footer{margin-top:20px;padding:18px 0 10px;border-top:1px solid #cbd9d6}
 <p class="fine">The model reuses ordinary-slot timings after a miss. These estimates extrapolate beyond the observed block sizes. <a href="#settings" id="catchSettings">Change timing assumptions</a></p>
 <details><summary>Which votes can the proposer include?</summary>
 <p>The <a href="https://github.com/ethereum/consensus-specs/blob/db79612ac83480ac57630f7dd2828418689a12c7/specs/_features/pq/beacon-chain.md#L540-L541">draft split</a> gives 6,144 Core and 2,048 Orbit seats across 32 slots. An average slot has 192 Core votes and 64 Orbit votes. The mix varies by committee. Omitting 64 older signatures saves 118.4 KiB at 1,894 B or 137.5 KiB at 2,200 B.</p>
-<p><a href="https://github.com/ethereum/consensus-specs/pull/5993">Proposal #5993</a> keeps late Orbit votes eligible and recommends prioritizing late Core votes that earn the target flag. We assume all eligible votes fit. <a href="https://github.com/ethereum/consensus-specs/pull/5991">#5991</a>, <a href="https://github.com/ethereum/consensus-specs/pull/5992">#5992</a> and <a href="https://github.com/ethereum/consensus-specs/pull/5994">#5994</a> exclude late Orbit votes. They differ on penalties and rewards for a missed inclusion slot, with the same modeled block size. All four are alternatives under discussion.</p>
+<p><a href="https://github.com/ethereum/consensus-specs/pull/5993">Proposal #5993</a> keeps late Orbit votes eligible and recommends prioritizing late Core votes that earn the target flag. The <a href="#capacity">signature budget</a> determines how many can fit before 3 s. <a href="https://github.com/ethereum/consensus-specs/pull/5991">#5991</a>, <a href="https://github.com/ethereum/consensus-specs/pull/5992">#5992</a> and <a href="https://github.com/ethereum/consensus-specs/pull/5994">#5994</a> exclude late Orbit votes. They differ on penalties and rewards for a missed inclusion slot, with the same modeled block size. All four are alternatives under discussion.</p>
 <p>We assume all votes are available, no older backlog, at most 16 attestation groups and no signatures used for attester slashings. The <a href="https://github.com/ethereum/consensus-specs/blob/db79612ac83480ac57630f7dd2828418689a12c7/specs/_features/pq/beacon-chain.md#L492-L502">draft limit</a> is 1,024 signatures including attester slashings. At a hypothetical 16,384 seats, two full slots would use that entire budget.</p>
 <p>Only the included signature count changes. We reuse ordinary-slot proposal and import observations because timing after a miss has not been measured separately. Extra state processing, vote availability and large-block spread remain uncertain.</p>
 <p>Across the <a href="https://github.com/M1kuW1ll/pq-orbit-block-timing/blob/main/catchup_timings.csv">64 combinations at the default timing settings</a>, 17 fall below 3 s with all older votes and 20 with only older Core votes. The three crossings share one effective upload speed (25 Mbps at 2×, 50 at 4× or 100 at 8×), the primary propagation fit and 2,200 B signatures. These counts describe the settings tested and cannot estimate the network success rate.</p>
+</details>
+</section>
+<section id="capacity">
+<div class="kicker">Import deadline &nbsp; / &nbsp; 3 seconds</div>
+<h2>How many signatures fit before 3 seconds?</h2>
+<p>Each cell shows the maximum signature count under the <b>primary / conservative</b> propagation fits. A fresh slot needs <b>256</b> signatures at 8,192 seats and <b>512</b> at 16,384. One missed proposal doubles those counts if all votes are available.</p>
+<p class="fine" id="capacityInputs">Sepolia p95 first gossip and import gap · typical propagation · 58.9 ms extra proposer signing · 43 µs per check. The figures use the same settings as the missed-block comparison.</p>
+<p class="fine">Choose a cell to see how many older votes fit. The upload speed is shared equally across 1, 2, 4 or 8 concurrent transfers.</p>
+<div id="capacityGrid"><div class="tablewrap"><table><caption>1,894 B per signature</caption><thead><tr><th scope="col">Mbps</th><th scope="col">1×</th><th scope="col">2×</th><th scope="col">4×</th><th scope="col">8×</th></tr></thead><tbody><tr><th scope="row">15</th><td><button type="button" data-speed="15" data-pattern="1" data-sig="1894" aria-pressed="false" aria-label="1,894 B, 15 Mbps, 1×. Primary 639, conservative 354" aria-controls="capacityTable"><b>639</b> / 354</button></td><td><button type="button" data-speed="15" data-pattern="2" data-sig="1894" aria-pressed="false" aria-label="1,894 B, 15 Mbps, 2×. Primary 430, conservative 288" aria-controls="capacityTable"><b>430</b> / 288</button></td><td><button type="button" data-speed="15" data-pattern="4" data-sig="1894" aria-pressed="false" aria-label="1,894 B, 15 Mbps, 4×. Primary 256, conservative 208" aria-controls="capacityTable"><b>256</b> / 208</button></td><td><button type="button" data-speed="15" data-pattern="8" data-sig="1894" aria-pressed="false" aria-label="1,894 B, 15 Mbps, 8×. Primary 137, conservative 131" aria-controls="capacityTable"><b>137</b> / 131</button></td></tr><tr><th scope="row">25</th><td><button type="button" data-speed="25" data-pattern="1" data-sig="1894" aria-pressed="false" aria-label="1,894 B, 25 Mbps, 1×. Primary 790, conservative 389" aria-controls="capacityTable"><b>790</b> / 389</button></td><td><button type="button" data-speed="25" data-pattern="2" data-sig="1894" aria-pressed="true" aria-label="1,894 B, 25 Mbps, 2×. Primary 583, conservative 339" aria-controls="capacityTable"><b>583</b> / 339</button></td><td><button type="button" data-speed="25" data-pattern="4" data-sig="1894" aria-pressed="false" aria-label="1,894 B, 25 Mbps, 4×. Primary 379, conservative 268" aria-controls="capacityTable"><b>379</b> / 268</button></td><td><button type="button" data-speed="25" data-pattern="8" data-sig="1894" aria-pressed="false" aria-label="1,894 B, 25 Mbps, 8×. Primary 219, conservative 187" aria-controls="capacityTable"><b>219</b> / 187</button></td></tr><tr><th scope="row">50</th><td><button type="button" data-speed="50" data-pattern="1" data-sig="1894" aria-pressed="false" aria-label="1,894 B, 50 Mbps, 1×. Primary 958, conservative 420" aria-controls="capacityTable"><b>958</b> / 420</button></td><td><button type="button" data-speed="50" data-pattern="2" data-sig="1894" aria-pressed="false" aria-label="1,894 B, 50 Mbps, 2×. Primary 790, conservative 389" aria-controls="capacityTable"><b>790</b> / 389</button></td><td><button type="button" data-speed="50" data-pattern="4" data-sig="1894" aria-pressed="false" aria-label="1,894 B, 50 Mbps, 4×. Primary 583, conservative 339" aria-controls="capacityTable"><b>583</b> / 339</button></td><td><button type="button" data-speed="50" data-pattern="8" data-sig="1894" aria-pressed="false" aria-label="1,894 B, 50 Mbps, 8×. Primary 379, conservative 268" aria-controls="capacityTable"><b>379</b> / 268</button></td></tr><tr><th scope="row">100</th><td><button type="button" data-speed="100" data-pattern="1" data-sig="1894" aria-pressed="false" aria-label="1,894 B, 100 Mbps, 1×. Primary 1,024, conservative 437" aria-controls="capacityTable"><b>1,024</b> / 437</button></td><td><button type="button" data-speed="100" data-pattern="2" data-sig="1894" aria-pressed="false" aria-label="1,894 B, 100 Mbps, 2×. Primary 958, conservative 420" aria-controls="capacityTable"><b>958</b> / 420</button></td><td><button type="button" data-speed="100" data-pattern="4" data-sig="1894" aria-pressed="false" aria-label="1,894 B, 100 Mbps, 4×. Primary 790, conservative 389" aria-controls="capacityTable"><b>790</b> / 389</button></td><td><button type="button" data-speed="100" data-pattern="8" data-sig="1894" aria-pressed="false" aria-label="1,894 B, 100 Mbps, 8×. Primary 583, conservative 339" aria-controls="capacityTable"><b>583</b> / 339</button></td></tr></tbody></table></div><div class="tablewrap"><table><caption>2,200 B per signature</caption><thead><tr><th scope="col">Mbps</th><th scope="col">1×</th><th scope="col">2×</th><th scope="col">4×</th><th scope="col">8×</th></tr></thead><tbody><tr><th scope="row">15</th><td><button type="button" data-speed="15" data-pattern="1" data-sig="2200" aria-pressed="false" aria-label="2,200 B, 15 Mbps, 1×. Primary 552, conservative 305" aria-controls="capacityTable"><b>552</b> / 305</button></td><td><button type="button" data-speed="15" data-pattern="2" data-sig="2200" aria-pressed="false" aria-label="2,200 B, 15 Mbps, 2×. Primary 371, conservative 248" aria-controls="capacityTable"><b>371</b> / 248</button></td><td><button type="button" data-speed="15" data-pattern="4" data-sig="2200" aria-pressed="false" aria-label="2,200 B, 15 Mbps, 4×. Primary 221, conservative 179" aria-controls="capacityTable"><b>221</b> / 179</button></td><td><button type="button" data-speed="15" data-pattern="8" data-sig="2200" aria-pressed="false" aria-label="2,200 B, 15 Mbps, 8×. Primary 118, conservative 113" aria-controls="capacityTable"><b>118</b> / 113</button></td></tr><tr><th scope="row">25</th><td><button type="button" data-speed="25" data-pattern="1" data-sig="2200" aria-pressed="false" aria-label="2,200 B, 25 Mbps, 1×. Primary 682, conservative 335" aria-controls="capacityTable"><b>682</b> / 335</button></td><td><button type="button" data-speed="25" data-pattern="2" data-sig="2200" aria-pressed="true" aria-label="2,200 B, 25 Mbps, 2×. Primary 503, conservative 292" aria-controls="capacityTable"><b>503</b> / 292</button></td><td><button type="button" data-speed="25" data-pattern="4" data-sig="2200" aria-pressed="false" aria-label="2,200 B, 25 Mbps, 4×. Primary 327, conservative 231" aria-controls="capacityTable"><b>327</b> / 231</button></td><td><button type="button" data-speed="25" data-pattern="8" data-sig="2200" aria-pressed="false" aria-label="2,200 B, 25 Mbps, 8×. Primary 189, conservative 161" aria-controls="capacityTable"><b>189</b> / 161</button></td></tr><tr><th scope="row">50</th><td><button type="button" data-speed="50" data-pattern="1" data-sig="2200" aria-pressed="false" aria-label="2,200 B, 50 Mbps, 1×. Primary 828, conservative 362" aria-controls="capacityTable"><b>828</b> / 362</button></td><td><button type="button" data-speed="50" data-pattern="2" data-sig="2200" aria-pressed="false" aria-label="2,200 B, 50 Mbps, 2×. Primary 682, conservative 335" aria-controls="capacityTable"><b>682</b> / 335</button></td><td><button type="button" data-speed="50" data-pattern="4" data-sig="2200" aria-pressed="false" aria-label="2,200 B, 50 Mbps, 4×. Primary 503, conservative 292" aria-controls="capacityTable"><b>503</b> / 292</button></td><td><button type="button" data-speed="50" data-pattern="8" data-sig="2200" aria-pressed="false" aria-label="2,200 B, 50 Mbps, 8×. Primary 327, conservative 231" aria-controls="capacityTable"><b>327</b> / 231</button></td></tr><tr><th scope="row">100</th><td><button type="button" data-speed="100" data-pattern="1" data-sig="2200" aria-pressed="false" aria-label="2,200 B, 100 Mbps, 1×. Primary 927, conservative 377" aria-controls="capacityTable"><b>927</b> / 377</button></td><td><button type="button" data-speed="100" data-pattern="2" data-sig="2200" aria-pressed="false" aria-label="2,200 B, 100 Mbps, 2×. Primary 828, conservative 362" aria-controls="capacityTable"><b>828</b> / 362</button></td><td><button type="button" data-speed="100" data-pattern="4" data-sig="2200" aria-pressed="false" aria-label="2,200 B, 100 Mbps, 4×. Primary 682, conservative 335" aria-controls="capacityTable"><b>682</b> / 335</button></td><td><button type="button" data-speed="100" data-pattern="8" data-sig="2200" aria-pressed="false" aria-label="2,200 B, 100 Mbps, 8×. Primary 503, conservative 292" aria-controls="capacityTable"><b>503</b> / 292</button></td></tr></tbody></table></div></div>
+<div class="line catch-controls">
+<label class="pick">Proposer upload<select id="capacitySpeed" aria-controls="afterMiss capacityGrid capacityTable"><option value="15">15 Mbps</option><option value="25" selected>25 Mbps</option><option value="50">50 Mbps</option><option value="100">100 Mbps</option></select></label>
+<label class="pick">Upload pattern<select id="capacityPattern" aria-controls="afterMiss capacityGrid capacityTable"><option value="1">1×</option><option value="2" selected>2×</option><option value="4">4×</option><option value="8">8×</option></select></label>
+<label class="pick">Signature size <select id="capacitySize" aria-controls="headline comparison afterMiss capacityGrid capacityTable verdict decision primarydecision">
+<option value="both">Both sizes</option><option value="1894">1,894 B</option><option value="2200">2,200 B</option></select></label>
+</div>
+<p id="capacitySetting" aria-live="polite">At 25 Mbps and 2×, each transfer gets 12.5 Mbps under equal sharing.</p>
+<div class="tablewrap" tabindex="0" role="region" aria-label="Signature capacity details"><table id="capacityTable" aria-label="Maximum attestation signatures per block and remaining room after one fresh slot">
+<thead><tr><th scope="col">Propagation fit</th><th scope="col">Signature</th><th scope="col">Max before<br>3 s</th><th scope="col">Spare after<br>256 fresh</th><th scope="col">Spare after<br>512 fresh</th><th scope="col">Max with<br>150 ms reserve</th></tr></thead>
+<tbody id="capacityBody"><tr><th scope="row" class="tail">Primary</th><td>1,894 B</td><td><b>583</b></td><td>327</td><td>71</td><td>519</td></tr><tr><th scope="row" class="tail">Primary</th><td>2,200 B</td><td><b>503</b></td><td>247</td><td class="late">9 short</td><td>448</td></tr><tr><th scope="row" class="count">Conservative</th><td>1,894 B</td><td><b>339</b></td><td>83</td><td class="late">173 short</td><td>308</td></tr><tr><th scope="row" class="count">Conservative</th><td>2,200 B</td><td><b>292</b></td><td>36</td><td class="late">220 short</td><td>265</td></tr></tbody></table></div>
+<p class="fine">Spare positions can carry older votes. A shortfall means some fresh votes cannot fit. The last column uses 2.85 s as an illustrative target. The model cannot resolve a few milliseconds of margin.</p>
+<p class="take" id="capacityExample" aria-live="polite"><b>1,894 B · Primary fit</b> · 583 signatures take 2,999.00 ms. 584 would take 3,001.36 ms. All 512 votes after one miss fit at 8,192 seats.<br><b>2,200 B · Primary fit</b> · 503 signatures take 2,998.49 ms. 504 would take 3,001.23 ms. After one miss at 8,192 seats, 247 older votes fit alongside 256 fresh votes.</p>
+<p class="fine">The <a href="https://github.com/ethereum/consensus-specs/blob/db79612ac83480ac57630f7dd2828418689a12c7/specs/_features/pq/beacon-chain.md#L382-L386">PQ draft</a> uses 1,894 B per signature. We also test 2,200 B from the <a href="https://ethlabs.org/writings/pq-orbit.html">original proposal</a>. <a href="#settings" id="capacitySettings">Change timing assumptions</a> · <a href="https://github.com/M1kuW1ll/pq-orbit-block-timing/blob/main/signature_capacity.csv">64 default cases (CSV)</a></p>
+<details><summary>How is the last signature counted?</summary>
+<p>For fixed settings, every added signature increases every modeled slot time by the same amount. The ranked Sepolia observation therefore stays the same. We use the unrounded estimates for 256 and 512 signatures to recover the slope. We take the largest integer count strictly below the deadline, even when both times display as 3.00 s.</p>
+<p>The <a href="https://github.com/ethereum/consensus-specs/blob/db79612ac83480ac57630f7dd2828418689a12c7/specs/_features/pq/beacon-chain.md#L492-L502">draft cap</a> limits signatures to 1,024 including attester slashings. We assume no slashing signatures and at most 16 groups of attestation data. These estimates extrapolate ordinary-block measurements. Extra processing after a missed slot, network variability and missing votes can change what a proposer actually includes.</p>
 </details>
 </section>
 <section id="devnets">
@@ -230,7 +284,7 @@ footer{margin-top:20px;padding:18px 0 10px;border-top:1px solid #cbd9d6}
 <label>Verification per vote<select name="verify"><option value="43">43 µs</option><option value="26">26 µs</option><option value="0">0 µs · cached</option></select></label>
 <label>Sepolia timing percentile<select name="percent"><option value="95">95th</option><option value="90">90th</option><option value="99">99th</option></select></label></form>
 <button id="reset" type="button">Reset timing settings</button>
-<p class="fine">Upload speed controls the two detailed tables and the missed-block comparison. The headline and conclusion compare 15, 25 and 50 Mbps. Signing, verification and percentile settings also update the copy limits, which are independent of the selected upload pattern.</p></details>
+<p class="fine">Upload speed controls the two detailed tables, the missed-block comparison and the signature budget. The headline and conclusion compare 15, 25 and 50 Mbps. Signing, verification and percentile settings also update the copy limits, which are independent of the selected upload pattern.</p></details>
 </section>
 <section id="breakdown">
 <div class="line"><h2>Where the time goes</h2><label class="pick">Signature size <select id="bytes"><option value="1894">1,894 B</option><option value="2200">2,200 B</option></select></label></div>
@@ -285,12 +339,13 @@ footer{margin-top:20px;padding:18px 0 10px;border-top:1px solid #cbd9d6}
 <div id="conclusionlabel" class="kicker">Conclusion / 1×, 2×, 4× and 8×</div>
 <h2>Which attester counts fit within 3 seconds?</h2>
 <div class="line summary-controls">
-<label class="pick">Signature size <select id="conclusionSize" aria-controls="headline comparison afterMiss verdict decision primarydecision">
+<label class="pick">Signature size <select id="conclusionSize" aria-controls="headline comparison afterMiss capacityGrid capacityTable verdict decision primarydecision">
 <option value="both">Both sizes</option><option value="1894">1,894 B</option><option value="2200">2,200 B</option></select></label>
 <label class="expand"><input type="checkbox" id="expandConclusion" aria-controls="comparison"> Show 10,000, 12,000 and 14,000</label></div>
 <p id="decision"><strong>Conservative propagation fit at 25 Mbps</strong> · 8,192 fits with both signature sizes at 1× and 2× and fits only with 1,894 B at 4×. 16,384 exceeds 3 s across all four upload patterns.</p>
 <p id="primarydecision"><strong>Primary propagation fit at 25 Mbps</strong> · 8,192 fits with both signature sizes at 1×, 2× and 4×. 16,384 fits with both signature sizes at 1× and fits only with 1,894 B at 2×.</p>
 <p id="catchConclusion"><strong><a href="#catchup">After one missed block</a> · 8,192 attesters</strong> · At 25 Mbps and 2×, keeping only Core votes from the older slot reduces the conservative propagation fit estimate from 3.84–4.25 s to 3.53–3.88 s. The primary propagation fit estimate falls from 2.83–3.02 s to 2.68–2.85 s.</p>
+<p id="capacityConclusion"><strong><a href="#capacity">Signature capacity</a> at 25 Mbps</strong> · At 1,894 B, the primary fit allows 790, 583, 379 and 219 signatures at 1×, 2×, 4× and 8×, respectively. At 2,200 B, the primary fit allows 682, 503, 327 and 189 signatures at 1×, 2×, 4× and 8×, respectively.</p>
 <div class="tablewrap"><table id="comparison" aria-label="Time to import by propagation fit and proposer upload speed">
 <thead><tr><th rowspan="2" scope="col">Attesters<br>per epoch</th><th rowspan="2" scope="col">Proposer upload pattern</th>
 <th colspan="3" scope="colgroup" class="primary">Primary propagation fit</th><th colspan="3" scope="colgroup" class="conservative">Conservative propagation fit</th></tr>
@@ -421,6 +476,61 @@ function calculate(model,{up:u,percent:p,sign:x,verify:v,bytes:s,ks,size="both",
     return 'stays under 3 s only at 1,894 B';
   };
   const setting=u+' Mbps and '+catchPattern+'×';
+  // The fixed-setting slope is shared by every observation, so the percentile
+  // remains affine. Keep full precision even if both adjacent times round to 3.00 s.
+  const budgetRows=(speed,k)=>fits.flatMap(fit=>{
+    const full=cases(16384,speed,k,fit);
+    return cases(8192,speed,k,fit).map(r=>{
+      const paired=full.find(t=>t.signature_bytes===r.signature_bytes);
+      const step=(total(paired)-total(r))/256;
+      const atCount=n=>total(r)+(n-256)*step;
+      const budget=deadline=>Math.min(1024,Math.max(0,Math.ceil((deadline-atCount(0))/step)-1));
+      return {fit,sig:r.signature_bytes,atCount,n:budget(3000),reserve:budget(2850)};
+    });
+  });
+  const uplinks=[...speeds,100];
+  const grid=new Map(uplinks.map(speed=>[speed,new Map(allPatterns.map(k=>[k,budgetRows(speed,k)]))]));
+  const capacities=grid.get(u).get(catchPattern);
+  const signatures=capacities.filter(r=>r.fit==='tail').map(r=>r.sig);
+  const capacityCell=(speed,k,sig)=>{
+    const [primary,conservative]=grid.get(speed).get(k).filter(r=>r.sig===sig).map(r=>fmt(r.n));
+    const selected=speed===u&&k===catchPattern;
+    const name=fmt(sig)+' B, '+speed+' Mbps, '+k+'×. Primary '+primary+', conservative '+conservative;
+    return '<td><button type="button" data-speed="'+speed+'" data-pattern="'+k+'" data-sig="'+sig+
+      '" aria-pressed="'+selected+'" aria-label="'+name+'" aria-controls="capacityTable">'+
+      '<b>'+primary+'</b> / '+conservative+'</button></td>';
+  };
+  view.capacityGrid=signatures.map(sig=>
+    '<div class="tablewrap"><table><caption>'+fmt(sig)+' B per signature</caption>'+
+    '<thead><tr><th scope="col">Mbps</th>'+allPatterns.map(k=>'<th scope="col">'+k+'×</th>').join('')+
+    '</tr></thead><tbody>'+uplinks.map(speed=>'<tr><th scope="row">'+speed+'</th>'+
+      allPatterns.map(k=>capacityCell(speed,k,sig)).join('')+'</tr>').join('')+'</tbody></table></div>'
+  ).join('');
+  view.capacitySetting='At '+setting+', each transfer gets '+(u/catchPattern)+' Mbps under equal sharing.';
+  const remaining=n=>n<0?'<td class="late">'+fmt(-n)+' short</td>':'<td>'+fmt(n)+'</td>';
+  view.capacityBody=capacities.map(({fit,sig,n,reserve})=>
+    '<tr><th scope="row" class="'+fit+'">'+(fit==='tail'?'Primary':'Conservative')+'</th>'+
+    '<td>'+fmt(sig)+' B</td><td><b>'+fmt(n)+'</b></td>'+remaining(n-256)+remaining(n-512)+
+    '<td>'+fmt(reserve)+'</td></tr>').join('');
+  const precise=t=>{
+    const places=Math.abs(t-3000)<0.005?4:2;
+    return t.toLocaleString('en-US',{minimumFractionDigits:places,maximumFractionDigits:places})+' ms';
+  };
+  // Explain both sizes when they are displayed together, including edges hidden by rounding.
+  view.capacityExample=capacities.filter(r=>r.fit==='tail').map(({sig,n,atCount})=>{
+    const boundary=n===1024?'The draft cap binds.':fmt(n+1)+' would take '+precise(atCount(n+1))+'.';
+    const older=n<256?'An ordinary 8,192-seat block falls short by '+fmt(256-n)+' signatures.':
+      n>=512?'All 512 votes after one miss fit at 8,192 seats.':
+      'After one miss at 8,192 seats, '+fmt(n-256)+' older votes fit alongside 256 fresh votes.';
+    return '<b>'+fmt(sig)+' B · Primary fit</b> · '+fmt(n)+' signatures take '+precise(atCount(n))+'. '+boundary+' '+older;
+  }).join('<br>');
+  view.capacityInputs=view.baseline+'. The figures use the same settings as the missed-block comparison.';
+  view.capacityConclusion='<strong><a href="#capacity">Signature capacity</a> at '+u+' Mbps</strong> · '+
+    signatures.map(bytes=>{
+      const counts=allPatterns.map(k=>grid.get(u).get(k).find(r=>r.sig===bytes&&r.fit==='tail').n);
+      return 'At '+fmt(bytes)+' B, the primary fit allows '+list(counts.map(fmt))+
+        ' signatures at 1×, 2×, 4× and 8×, respectively.';
+    }).join(' ');
   view.catchResult='With 448 signatures at '+setting+', the conservative propagation fit '+
     result(1)+' and the primary propagation fit '+result(0)+'.';
   view.catchInputs=(bothSizes?'Both signature sizes':sizeName+' signatures')+' · '+view.baseline+
@@ -505,18 +615,34 @@ function render(){
   const view=calculate(model,{up:+f.get('up'),percent:+f.get('percent'),sign:+f.get('sign'),
     verify:+f.get('verify'),bytes:+get('bytes').value,ks,size:get('headlineSize').value,
     catchPattern:+get('catchPattern').value});
-  get('catchSpeed').value=f.get('up');
+  get('catchSpeed').value=get('capacitySpeed').value=f.get('up');
+  get('capacityPattern').value=get('catchPattern').value;
   for(const [id,value] of Object.entries(view))get(id).innerHTML=value;
 }
 form.addEventListener('change',render);
-for(const id of ['settingslink','catchSettings']){
+for(const id of ['settingslink','catchSettings','capacitySettings']){
   get(id).addEventListener('click',()=>{get('settings').open=true;});
 }
-get('catchSpeed').addEventListener('change',()=>{
-  get('detailSpeed').value=get('catchSpeed').value;
+get('capacityGrid').addEventListener('click',event=>{
+  const button=event.target.closest('button[data-speed]');
+  if(!button)return;
+  const {speed,pattern,sig}=button.dataset;
+  get('detailSpeed').value=speed;
+  get('catchPattern').value=pattern;
   render();
+  // Keep the keyboard focus on the same cell across the re-render.
+  get('capacityGrid').querySelector('button[data-speed="'+speed+'"][data-pattern="'+pattern+'"][data-sig="'+sig+'"]').focus({preventScroll:true});
 });
-get('catchPattern').addEventListener('change',render);
+for(const scope of ['catch','capacity']){
+  get(scope+'Speed').addEventListener('change',()=>{
+    get('detailSpeed').value=get(scope+'Speed').value;
+    render();
+  });
+  get(scope+'Pattern').addEventListener('change',()=>{
+    get('catchPattern').value=get(scope+'Pattern').value;
+    render();
+  });
+}
 get('bytes').addEventListener('change',render);
 get('patterns').addEventListener('change',render);
 for(const [toggle,table] of [['expand','headline'],['expandConclusion','comparison']]){
@@ -524,7 +650,7 @@ for(const [toggle,table] of [['expand','headline'],['expandConclusion','comparis
   get(toggle).addEventListener('change',sync);
   sync();
 }
-const sizeControls=['headlineSize','catchSize','conclusionSize'];
+const sizeControls=['headlineSize','catchSize','capacitySize','conclusionSize'];
 for(const id of sizeControls){
   get(id).addEventListener('change',()=>{
     const size=get(id).value;

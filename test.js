@@ -165,3 +165,117 @@ for(let mask=1;mask<16;mask++) {
   assert.deepEqual(counts(),[8,8]);
 }
 console.log('Passed '+checks+' timing cell checks, all 64 catch-up CSV rows, signature selectors, independent row toggles and all 15 upload filters.');
+
+// Verify the boundary independently from published coefficients, including
+// the draft cap. The interactive code interpolates two unrounded time rows.
+const capacityCsv=fs.readFileSync('signature_capacity.csv','utf8').trim().split(/\r?\n/).slice(1).map(l=>l.split(','));
+assert.equal(capacityCsv.length,64);
+el.reset.click();
+let bounds=0;
+for(const up of [15,25,50,100]) for(const k of patterns){
+  el.capacitySpeed.value=String(up);
+  el.capacitySpeed.change();
+  el.capacityPattern.value=String(k);
+  el.capacityPattern.change();
+  assert.equal(+el.catchPattern.value,k);
+  assert.equal(+el.catchSpeed.value,up);
+  for(const percent of [90,95,99]) for(const sign of [initial.sign,234.11485375,0]) for(const verify of [43,26,0]){
+    settings={up,percent,sign,verify};
+    el.form.change();
+    const active=rows.filter(r=>r.block_pct===percent&&r.upload_mbps===up&&r.kappa===k&&r.signatures===256);
+    const display=[...el.capacityBody.innerHTML.matchAll(/<tr>(.*?)<\/tr>/g)].map(m=>
+      [...m[1].matchAll(/<td[^>]*>(.*?)<\/td>/g)].map(v=>v[1].replace(/<[^>]+>|,| B/g,'')));
+    assert.equal(display.length,4);
+    active.forEach((r,i)=>{
+      const [sig,n,left8,left16,reserve]=display[i];
+      assert.equal(+sig,r.signature_bytes);
+      const co=params.fits[r.fit+'_weighted/Local/p90'];
+      const at=num=>{
+        const bytes=32768+num*r.signature_bytes;
+        return r.first_ms+r.import_gap_ms+sign+verify*num/1000+
+          8*k*(bytes-r.sample_bytes)/(1000*up)+co.intercept_ms+co.ms_per_kib*bytes/1024;
+      };
+      for(const [b,goal] of [[+n,3000],[+reserve,2850]]){
+        assert(Number.isInteger(b)&&b>=0&&b<=1024);
+        assert(at(b)<goal);
+        assert(b===1024||at(b+1)>=goal);
+        bounds++;
+      }
+      const spare=x=>x<0?-x+' short':String(x);
+      assert.equal(left8,spare(n-256));
+      assert.equal(left16,spare(n-512));
+      if(percent===95&&sign===initial.sign&&verify===43){
+        const fit=r.fit==='tail'?'Primary':'Conservative';
+        const entry=capacityCsv.find(row=>+row[0]===up&&+row[1]===k&&+row[2]===+sig&&row[3].startsWith(fit));
+        assert(entry);
+        const raw=+entry[4];
+        assert(at(raw)<3000&&at(raw+1)>=3000);
+        assert.equal(+entry[5],+n);
+        assert(Math.abs(+entry[6]-at(+n))<0.000001&&Math.abs(+entry[7]-at(+n+1))<0.000001);
+        assert.deepEqual(entry.slice(8).map(Number),[n-256,n-512,+reserve]);
+      }
+    });
+  }
+}
+el.reset.click();
+assert.equal(+el.capacitySpeed.value,25);
+assert.equal(+el.capacityPattern.value,2);
+assert(el.capacityExample.innerHTML.includes('2,998.49 ms'));
+assert(el.capacityExample.innerHTML.includes('3,001.23 ms'));
+for(const size of ['1894','2200','both']){
+  el.capacitySize.value=size;
+  el.capacitySize.change();
+  assert.equal(el.catchSize.value,size);
+  assert.equal(el.headlineSize.value,size);
+  assert.equal(el.conclusionSize.value,size);
+  assert.equal(el.capacityBody.innerHTML.match(/<tr>/g).length,size==='both'?4:2);
+}
+assert.equal(bounds,3456);
+console.log('Passed '+bounds+' capacity checks, 64 default CSV rows and shared capacity controls.');
+
+// The comparison grid, README and downloadable CSV should agree for every
+// uplink and upload pattern, including the capped 100 Mbps case.
+const readme=fs.readFileSync('README.md','utf8');
+const grouped=new Map();
+for(const [speed,k,sig,fit,,n] of capacityCsv){
+  const key=[speed,k,sig].join('/');
+  if(!grouped.has(key))grouped.set(key,{});
+  grouped.get(key)[fit.split(' ')[0]]=Number(n).toLocaleString('en-US');
+}
+assert.equal(grouped.size,32);
+const gridEntries=()=>[...el.capacityGrid.innerHTML.matchAll(
+  /data-speed="(\d+)" data-pattern="(\d+)" data-sig="(\d+)" aria-pressed="(true|false)"[^>]+><b>([\d,]+)<\/b> \/ ([\d,]+)/g
+)];
+let focused;
+el.capacityGrid.querySelector=selector=>({focus(){focused=selector;}});
+el.reset.click();
+assert.equal(gridEntries().length,32);
+for(const sig of ['1894','2200'])for(const speed of ['15','25','50','100']){
+  const row=[];
+  for(const pattern of ['1','2','4','8']){
+    const {Primary,Conservative}=grouped.get([speed,pattern,sig].join('/'));
+    row.push(Primary+' / '+Conservative);
+    const dataset={speed,pattern,sig};
+    el.capacityGrid.click({target:{closest:()=>({dataset})}});
+    assert.equal(+el.catchSpeed.value,+speed);
+    assert.equal(+el.capacityPattern.value,+pattern);
+    assert.equal(+el.catchPattern.value,+pattern);
+    assert(el.capacitySetting.innerHTML.includes((speed/pattern)+' Mbps'));
+    assert(focused.includes('data-speed="'+speed+'"')&&focused.includes('data-sig="'+sig+'"'));
+    const picked=gridEntries().filter(r=>r[4]==='true');
+    assert.equal(picked.length,2);
+    const entry=picked.find(r=>r[1]===speed&&r[2]===pattern&&r[3]===sig);
+    assert.deepEqual(entry.slice(5),[Primary,Conservative]);
+  }
+  assert(readme.includes('| '+Number(sig).toLocaleString('en-US')+' B | '+speed+' Mbps | '+row.join(' | ')+' |'));
+}
+for(const size of ['1894','2200']){
+  el.capacitySize.value=size;
+  el.capacitySize.change();
+  assert.equal(gridEntries().length,16);
+  assert(gridEntries().every(m=>m[3]===size));
+}
+el.reset.click();
+assert(el.capacityGrid.innerHTML.includes('1,024'));
+assert(el.capacityConclusion.innerHTML.includes('790, 583, 379 and 219'));
+console.log('All 32 interactive speed and upload pairs match the README and both CSV fits.');

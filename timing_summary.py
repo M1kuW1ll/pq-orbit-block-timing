@@ -34,7 +34,7 @@ def pattern_controls():
     return f'<fieldset class="patterns" id="patterns"><legend>Proposer upload pattern</legend>{choices}</fieldset>'
 
 def signature_control(section):
-    return f"""<label class="pick">Signature size <select id="{section}Size" aria-controls="headline comparison afterMiss verdict decision primarydecision">
+    return f"""<label class="pick">Signature size <select id="{section}Size" aria-controls="headline comparison afterMiss capacityGrid capacityTable verdict decision primarydecision">
 <option value="both">Both sizes</option><option value="1894">1,894 B</option><option value="2200">2,200 B</option></select></label>"""
 
 def summary_controls(section):
@@ -131,12 +131,40 @@ def write_catchup_csv(data, catchup, total):
             writer.writerow([u,k,sig,FIT_NAMES[fit], *[round(t,3) for t in
                             (times[FRESH],full,core,full-core)]])
 
+def write_capacity_csv(data, total, inputs):
+    """Invert the same affine cost curve at the default CPU settings and percentile."""
+    output = []
+    for r in data:
+        if r['block_pct'] != 95 or r['signatures'] != FRESH:
+            continue
+        speed, k, sig, fit = (r[x] for x in ('upload_mbps','kappa','signature_bytes','fit'))
+        slope = inputs['fits'][fit+'_weighted/Local/p90']['ms_per_kib']
+        step = sig * (8*k/(1000*speed) + slope/1024) + 43/1000
+        fixed = total(r) - FRESH*step
+        def limit(deadline):
+            n = math.ceil((deadline-fixed)/step)-1
+            assert fixed+n*step < deadline <= fixed+(n+1)*step
+            return n
+        raw = limit(3000)
+        budget = min(1024, max(0, raw))
+        output.append([speed,k,sig,FIT_NAMES[fit],raw,budget,
+                       round(fixed+budget*step,6),round(fixed+(budget+1)*step,6),
+                       budget-256,budget-512,min(1024,max(0,limit(2850)))])
+    assert len(output) == 64
+    with (ROOT/'signature_capacity.csv').open('w',newline='') as out:
+        writer = csv.writer(out,lineterminator='\n')
+        writer.writerow(['upload_mbps','upload_multiplier','signature_bytes','propagation',
+                         'timing_only_max','max_signatures','import_ms_at_max','import_ms_at_max_plus_one',
+                         'spare_after_256','spare_after_512','max_with_150ms_reserve'])
+        writer.writerows(sorted(output))
+
 def summary(result, cost_table, notebook, events, check_source, spec):
     data, catchup = build_timings(result)
     signing = result['crypto']['prepared_key_signing_ms']
     median, high = signing['p50_ms'], signing['p95_ms']
     def total(r,x=median,v=43):return r['subtotal_ms']+x+r['signatures']*v/1000
     write_catchup_csv(data, catchup, total)
+    write_capacity_csv(data, total, result)
     with (ROOT/'timing_components.csv').open('w',newline='') as f:
         rows = [dict(**r,signing_allowance_ms=x,verify_us=v,verification_ms=v*r['signatures']/1000,
             total_ms=total(r,x,v),before_3000ms=total(r,x,v)<3000)
@@ -157,10 +185,10 @@ def summary(result, cost_table, notebook, events, check_source, spec):
 <main>
 <header><div class="kicker">Ethereum &nbsp; / &nbsp; PQ-Orbit</div>
 <h1>PQ-Orbit block timing for 8,192 vs 16,384 attesters at <span>15, 25 and 50 Mbps</span></h1>
-<p class="byline">By <strong>Fei Wu</strong> &nbsp;·&nbsp; Updated <time datetime="2026-12-13">13 December 2026</time></p>
+<p class="byline">By <strong>Fei Wu</strong> &nbsp;·&nbsp; Updated <time datetime="2026-12-14">14 December 2026</time></p>
 <p class="lead">Can a node import the consensus block within 3 seconds of slot start?</p>
 <p>These ordinary blocks carry one slot of votes. The proposer’s uplink serves one transfer at <b>1×</b> or splits equally across two, four or eight simultaneous transfers at <b>2×</b>, <b>4×</b> or <b>8×</b>.</p>
-<nav class="jump" aria-label="Report sections"><a href="#catchup">After one missed block</a><a href="#devnets">Devnet gossip changes</a><a href="#conclusion">Conclusion</a></nav>
+<nav class="jump" aria-label="Report sections"><a href="#catchup">After one missed block</a><a href="#capacity">Signature capacity</a><a href="#devnets">Devnet gossip changes</a><a href="#conclusion">Conclusion</a></nav>
 {summary_controls('headline')}
 <div class="tablewrap"><table id="headline" aria-label="Estimated seconds from slot start to block import by proposer upload speed">
 <thead><tr><th scope="col">Attesters<br>per epoch</th><th scope="col">Proposer upload pattern</th><th scope="col">15 Mbps</th><th scope="col">25 Mbps</th><th scope="col">50 Mbps</th></tr></thead>
@@ -176,8 +204,8 @@ def summary(result, cost_table, notebook, events, check_source, spec):
 <h2>How long does the next block take after a miss?</h2>
 <p>After one missed proposal, the next block can carry <b>256 fresh votes plus 256 older votes</b>. Restricting the older votes to the Core reduces the expected total from <b>512 to 448</b>. Both cases keep fresh Core and Orbit votes.</p>
 <div class="line catch-controls">
-<label class="pick">Proposer upload<select id="catchSpeed" aria-controls="afterMiss">{''.join(f'<option value="{u}"{" selected" if u==25 else ""}>{u} Mbps</option>' for u in sorted(UPLOADS))}</select></label>
-<label class="pick">Upload pattern<select id="catchPattern" aria-controls="afterMiss">{''.join(f'<option value="{k}"{" selected" if k==2 else ""}>{k}×</option>' for k in MULTIPLIERS)}</select></label>
+<label class="pick">Proposer upload<select id="catchSpeed" aria-controls="afterMiss capacityGrid capacityTable">{''.join(f'<option value="{u}"{" selected" if u==25 else ""}>{u} Mbps</option>' for u in sorted(UPLOADS))}</select></label>
+<label class="pick">Upload pattern<select id="catchPattern" aria-controls="afterMiss capacityGrid capacityTable">{''.join(f'<option value="{k}"{" selected" if k==2 else ""}>{k}×</option>' for k in MULTIPLIERS)}</select></label>
 {signature_control('catch')}
 </div>
 <div class="tablewrap"><table id="afterMiss" aria-label="Time from slot start to import for 8,192 attesters before and after one missed block">
@@ -188,10 +216,34 @@ def summary(result, cost_table, notebook, events, check_source, spec):
 <p class="fine">The model reuses ordinary-slot timings after a miss. These estimates extrapolate beyond the observed block sizes. <a href="#settings" id="catchSettings">Change timing assumptions</a></p>
 <details><summary>Which votes can the proposer include?</summary>
 <p>The <a href="{ORBIT_SPEC}beacon-chain.md#L540-L541">draft split</a> gives 6,144 Core and 2,048 Orbit seats across 32 slots. An average slot has 192 Core votes and 64 Orbit votes. The mix varies by committee. Omitting 64 older signatures saves 118.4 KiB at 1,894 B or 137.5 KiB at 2,200 B.</p>
-<p><a href="{ORBIT_PR}5993">Proposal #5993</a> keeps late Orbit votes eligible and recommends prioritizing late Core votes that earn the target flag. We assume all eligible votes fit. <a href="{ORBIT_PR}5991">#5991</a>, <a href="{ORBIT_PR}5992">#5992</a> and <a href="{ORBIT_PR}5994">#5994</a> exclude late Orbit votes. They differ on penalties and rewards for a missed inclusion slot, with the same modeled block size. All four are alternatives under discussion.</p>
+<p><a href="{ORBIT_PR}5993">Proposal #5993</a> keeps late Orbit votes eligible and recommends prioritizing late Core votes that earn the target flag. The <a href="#capacity">signature budget</a> determines how many can fit before 3 s. <a href="{ORBIT_PR}5991">#5991</a>, <a href="{ORBIT_PR}5992">#5992</a> and <a href="{ORBIT_PR}5994">#5994</a> exclude late Orbit votes. They differ on penalties and rewards for a missed inclusion slot, with the same modeled block size. All four are alternatives under discussion.</p>
 <p>We assume all votes are available, no older backlog, at most 16 attestation groups and no signatures used for attester slashings. The <a href="{ORBIT_SPEC}beacon-chain.md#L492-L502">draft limit</a> is 1,024 signatures including attester slashings. At a hypothetical 16,384 seats, two full slots would use that entire budget.</p>
 <p>Only the included signature count changes. We reuse ordinary-slot proposal and import observations because timing after a miss has not been measured separately. Extra state processing, vote availability and large-block spread remain uncertain.</p>
 <p>Across the <a href="https://github.com/M1kuW1ll/pq-orbit-block-timing/blob/main/catchup_timings.csv">64 combinations at the default timing settings</a>, 17 fall below 3 s with all older votes and 20 with only older Core votes. The three crossings share one effective upload speed (25 Mbps at 2×, 50 at 4× or 100 at 8×), the primary propagation fit and 2,200 B signatures. These counts describe the settings tested and cannot estimate the network success rate.</p>
+</details>
+</section>
+<section id="capacity">
+<div class="kicker">Import deadline &nbsp; / &nbsp; 3 seconds</div>
+<h2>How many signatures fit before 3 seconds?</h2>
+<p>Each cell shows the maximum signature count under the <b>primary / conservative</b> propagation fits. A fresh slot needs <b>256</b> signatures at 8,192 seats and <b>512</b> at 16,384. One missed proposal doubles those counts if all votes are available.</p>
+<p class="fine" id="capacityInputs">{view['capacityInputs']}</p>
+<p class="fine">Choose a cell to see how many older votes fit. The upload speed is shared equally across 1, 2, 4 or 8 concurrent transfers.</p>
+<div id="capacityGrid">{view['capacityGrid']}</div>
+<div class="line catch-controls">
+<label class="pick">Proposer upload<select id="capacitySpeed" aria-controls="afterMiss capacityGrid capacityTable">{''.join(f'<option value="{u}"{" selected" if u==25 else ""}>{u} Mbps</option>' for u in sorted(UPLOADS))}</select></label>
+<label class="pick">Upload pattern<select id="capacityPattern" aria-controls="afterMiss capacityGrid capacityTable">{''.join(f'<option value="{k}"{" selected" if k==2 else ""}>{k}×</option>' for k in MULTIPLIERS)}</select></label>
+{signature_control('capacity')}
+</div>
+<p id="capacitySetting" aria-live="polite">{view['capacitySetting']}</p>
+<div class="tablewrap" tabindex="0" role="region" aria-label="Signature capacity details"><table id="capacityTable" aria-label="Maximum attestation signatures per block and remaining room after one fresh slot">
+<thead><tr><th scope="col">Propagation fit</th><th scope="col">Signature</th><th scope="col">Max before<br>3 s</th><th scope="col">Spare after<br>256 fresh</th><th scope="col">Spare after<br>512 fresh</th><th scope="col">Max with<br>150 ms reserve</th></tr></thead>
+<tbody id="capacityBody">{view['capacityBody']}</tbody></table></div>
+<p class="fine">Spare positions can carry older votes. A shortfall means some fresh votes cannot fit. The last column uses 2.85 s as an illustrative target. The model cannot resolve a few milliseconds of margin.</p>
+<p class="take" id="capacityExample" aria-live="polite">{view['capacityExample']}</p>
+<p class="fine">The <a href="{ORBIT_SPEC}beacon-chain.md#L382-L386">PQ draft</a> uses 1,894 B per signature. We also test 2,200 B from the <a href="{PQ_ORBIT}">original proposal</a>. <a href="#settings" id="capacitySettings">Change timing assumptions</a> · <a href="https://github.com/M1kuW1ll/pq-orbit-block-timing/blob/main/signature_capacity.csv">64 default cases (CSV)</a></p>
+<details><summary>How is the last signature counted?</summary>
+<p>For fixed settings, every added signature increases every modeled slot time by the same amount. The ranked Sepolia observation therefore stays the same. We use the unrounded estimates for 256 and 512 signatures to recover the slope. We take the largest integer count strictly below the deadline, even when both times display as 3.00 s.</p>
+<p>The <a href="{ORBIT_SPEC}beacon-chain.md#L492-L502">draft cap</a> limits signatures to 1,024 including attester slashings. We assume no slashing signatures and at most 16 groups of attestation data. These estimates extrapolate ordinary-block measurements. Extra processing after a missed slot, network variability and missing votes can change what a proposer actually includes.</p>
 </details>
 </section>
 <section id="devnets">
@@ -223,7 +275,7 @@ def summary(result, cost_table, notebook, events, check_source, spec):
 <label>Verification per vote<select name="verify"><option value="43">43 µs</option><option value="26">26 µs</option><option value="0">0 µs · cached</option></select></label>
 <label>Sepolia timing percentile<select name="percent"><option value="95">95th</option><option value="90">90th</option><option value="99">99th</option></select></label></form>
 <button id="reset" type="button">Reset timing settings</button>
-<p class="fine">Upload speed controls the two detailed tables and the missed-block comparison. The headline and conclusion compare 15, 25 and 50 Mbps. Signing, verification and percentile settings also update the copy limits, which are independent of the selected upload pattern.</p></details>
+<p class="fine">Upload speed controls the two detailed tables, the missed-block comparison and the signature budget. The headline and conclusion compare 15, 25 and 50 Mbps. Signing, verification and percentile settings also update the copy limits, which are independent of the selected upload pattern.</p></details>
 </section>
 <section id="breakdown">
 <div class="line"><h2>Where the time goes</h2><label class="pick">Signature size <select id="bytes"><option value="1894">1,894 B</option><option value="2200">2,200 B</option></select></label></div>
@@ -281,6 +333,7 @@ def summary(result, cost_table, notebook, events, check_source, spec):
 <p id="decision">{view['decision']}</p>
 <p id="primarydecision">{view['primarydecision']}</p>
 <p id="catchConclusion">{view['catchConclusion']}</p>
+<p id="capacityConclusion">{view['capacityConclusion']}</p>
 <div class="tablewrap"><table id="comparison" aria-label="Time to import by propagation fit and proposer upload speed">
 <thead><tr><th rowspan="2" scope="col">Attesters<br>per epoch</th><th rowspan="2" scope="col">Proposer upload pattern</th>
 <th colspan="3" scope="colgroup" class="primary">Primary propagation fit</th><th colspan="3" scope="colgroup" class="conservative">Conservative propagation fit</th></tr>

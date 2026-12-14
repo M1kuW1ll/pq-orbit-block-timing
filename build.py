@@ -57,4 +57,4 @@ if __name__ == '__main__':
     inputs = json.loads((DATA / 'parameters.json').read_text())
     verify_regressions(inputs)
     size = summary(inputs, network_costs(), NOTEBOOK, EVENTS, CHECKS, SPEC)
-    print(f'Built index.html ({size:,} bytes), timing_components.csv and catchup_timings.csv')
+    print(f'Built index.html ({size:,} bytes), timing_components.csv, catchup_timings.csv and signature_capacity.csv')

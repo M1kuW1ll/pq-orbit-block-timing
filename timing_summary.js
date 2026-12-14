@@ -117,6 +117,61 @@ function calculate(model,{up:u,percent:p,sign:x,verify:v,bytes:s,ks,size="both",
     return 'stays under 3 s only at 1,894 B';
   };
   const setting=u+' Mbps and '+catchPattern+'×';
+  // The fixed-setting slope is shared by every observation, so the percentile
+  // remains affine. Keep full precision even if both adjacent times round to 3.00 s.
+  const budgetRows=(speed,k)=>fits.flatMap(fit=>{
+    const full=cases(16384,speed,k,fit);
+    return cases(8192,speed,k,fit).map(r=>{
+      const paired=full.find(t=>t.signature_bytes===r.signature_bytes);
+      const step=(total(paired)-total(r))/256;
+      const atCount=n=>total(r)+(n-256)*step;
+      const budget=deadline=>Math.min(1024,Math.max(0,Math.ceil((deadline-atCount(0))/step)-1));
+      return {fit,sig:r.signature_bytes,atCount,n:budget(3000),reserve:budget(2850)};
+    });
+  });
+  const uplinks=[...speeds,100];
+  const grid=new Map(uplinks.map(speed=>[speed,new Map(allPatterns.map(k=>[k,budgetRows(speed,k)]))]));
+  const capacities=grid.get(u).get(catchPattern);
+  const signatures=capacities.filter(r=>r.fit==='tail').map(r=>r.sig);
+  const capacityCell=(speed,k,sig)=>{
+    const [primary,conservative]=grid.get(speed).get(k).filter(r=>r.sig===sig).map(r=>fmt(r.n));
+    const selected=speed===u&&k===catchPattern;
+    const name=fmt(sig)+' B, '+speed+' Mbps, '+k+'×. Primary '+primary+', conservative '+conservative;
+    return '<td><button type="button" data-speed="'+speed+'" data-pattern="'+k+'" data-sig="'+sig+
+      '" aria-pressed="'+selected+'" aria-label="'+name+'" aria-controls="capacityTable">'+
+      '<b>'+primary+'</b> / '+conservative+'</button></td>';
+  };
+  view.capacityGrid=signatures.map(sig=>
+    '<div class="tablewrap"><table><caption>'+fmt(sig)+' B per signature</caption>'+
+    '<thead><tr><th scope="col">Mbps</th>'+allPatterns.map(k=>'<th scope="col">'+k+'×</th>').join('')+
+    '</tr></thead><tbody>'+uplinks.map(speed=>'<tr><th scope="row">'+speed+'</th>'+
+      allPatterns.map(k=>capacityCell(speed,k,sig)).join('')+'</tr>').join('')+'</tbody></table></div>'
+  ).join('');
+  view.capacitySetting='At '+setting+', each transfer gets '+(u/catchPattern)+' Mbps under equal sharing.';
+  const remaining=n=>n<0?'<td class="late">'+fmt(-n)+' short</td>':'<td>'+fmt(n)+'</td>';
+  view.capacityBody=capacities.map(({fit,sig,n,reserve})=>
+    '<tr><th scope="row" class="'+fit+'">'+(fit==='tail'?'Primary':'Conservative')+'</th>'+
+    '<td>'+fmt(sig)+' B</td><td><b>'+fmt(n)+'</b></td>'+remaining(n-256)+remaining(n-512)+
+    '<td>'+fmt(reserve)+'</td></tr>').join('');
+  const precise=t=>{
+    const places=Math.abs(t-3000)<0.005?4:2;
+    return t.toLocaleString('en-US',{minimumFractionDigits:places,maximumFractionDigits:places})+' ms';
+  };
+  // Explain both sizes when they are displayed together, including edges hidden by rounding.
+  view.capacityExample=capacities.filter(r=>r.fit==='tail').map(({sig,n,atCount})=>{
+    const boundary=n===1024?'The draft cap binds.':fmt(n+1)+' would take '+precise(atCount(n+1))+'.';
+    const older=n<256?'An ordinary 8,192-seat block falls short by '+fmt(256-n)+' signatures.':
+      n>=512?'All 512 votes after one miss fit at 8,192 seats.':
+      'After one miss at 8,192 seats, '+fmt(n-256)+' older votes fit alongside 256 fresh votes.';
+    return '<b>'+fmt(sig)+' B · Primary fit</b> · '+fmt(n)+' signatures take '+precise(atCount(n))+'. '+boundary+' '+older;
+  }).join('<br>');
+  view.capacityInputs=view.baseline+'. The figures use the same settings as the missed-block comparison.';
+  view.capacityConclusion='<strong><a href="#capacity">Signature capacity</a> at '+u+' Mbps</strong> · '+
+    signatures.map(bytes=>{
+      const counts=allPatterns.map(k=>grid.get(u).get(k).find(r=>r.sig===bytes&&r.fit==='tail').n);
+      return 'At '+fmt(bytes)+' B, the primary fit allows '+list(counts.map(fmt))+
+        ' signatures at 1×, 2×, 4× and 8×, respectively.';
+    }).join(' ');
   view.catchResult='With 448 signatures at '+setting+', the conservative propagation fit '+
     result(1)+' and the primary propagation fit '+result(0)+'.';
   view.catchInputs=(bothSizes?'Both signature sizes':sizeName+' signatures')+' · '+view.baseline+
@@ -201,18 +256,34 @@ function render(){
   const view=calculate(model,{up:+f.get('up'),percent:+f.get('percent'),sign:+f.get('sign'),
     verify:+f.get('verify'),bytes:+get('bytes').value,ks,size:get('headlineSize').value,
     catchPattern:+get('catchPattern').value});
-  get('catchSpeed').value=f.get('up');
+  get('catchSpeed').value=get('capacitySpeed').value=f.get('up');
+  get('capacityPattern').value=get('catchPattern').value;
   for(const [id,value] of Object.entries(view))get(id).innerHTML=value;
 }
 form.addEventListener('change',render);
-for(const id of ['settingslink','catchSettings']){
+for(const id of ['settingslink','catchSettings','capacitySettings']){
   get(id).addEventListener('click',()=>{get('settings').open=true;});
 }
-get('catchSpeed').addEventListener('change',()=>{
-  get('detailSpeed').value=get('catchSpeed').value;
+get('capacityGrid').addEventListener('click',event=>{
+  const button=event.target.closest('button[data-speed]');
+  if(!button)return;
+  const {speed,pattern,sig}=button.dataset;
+  get('detailSpeed').value=speed;
+  get('catchPattern').value=pattern;
   render();
+  // Keep the keyboard focus on the same cell across the re-render.
+  get('capacityGrid').querySelector('button[data-speed="'+speed+'"][data-pattern="'+pattern+'"][data-sig="'+sig+'"]').focus({preventScroll:true});
 });
-get('catchPattern').addEventListener('change',render);
+for(const scope of ['catch','capacity']){
+  get(scope+'Speed').addEventListener('change',()=>{
+    get('detailSpeed').value=get(scope+'Speed').value;
+    render();
+  });
+  get(scope+'Pattern').addEventListener('change',()=>{
+    get('catchPattern').value=get(scope+'Pattern').value;
+    render();
+  });
+}
 get('bytes').addEventListener('change',render);
 get('patterns').addEventListener('change',render);
 for(const [toggle,table] of [['expand','headline'],['expandConclusion','comparison']]){
@@ -220,7 +291,7 @@ for(const [toggle,table] of [['expand','headline'],['expandConclusion','comparis
   get(toggle).addEventListener('change',sync);
   sync();
 }
-const sizeControls=['headlineSize','catchSize','conclusionSize'];
+const sizeControls=['headlineSize','catchSize','capacitySize','conclusionSize'];
 for(const id of sizeControls){
   get(id).addEventListener('change',()=>{
     const size=get(id).value;

@@ -43,6 +43,33 @@ The comparison assumes all eligible votes are available and fit the attestation 
 
 [Explore the missed-block comparison](https://m1kuw1ll.github.io/pq-orbit-block-timing/#catchup) or [download the 64 default scenarios](catchup_timings.csv). With all older votes, 17 cases fall below 3 s. With only older Core votes, 20 do. The three crossings represent the same effective uplink of 12.5 Mbps per transfer at 25 Mbps / 2×, 50 Mbps / 4× and 100 Mbps / 8×. All three use the primary propagation fit and 2,200 B signatures. These are sensitivity cases, with no probability weights.
 
+## How many signatures fit before 3 seconds?
+
+Each cell shows the maximum number of attestation signatures per block as **primary fit / conservative fit**. The calculation uses Sepolia p95, 58.9 ms for extra signing and 43 µs per signature check. The columns show how many transfers share the proposer’s uplink equally.
+
+| Signature | Upload | 1× | 2× | 4× | 8× |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1,894 B | 15 Mbps | 639 / 354 | 430 / 288 | 256 / 208 | 137 / 131 |
+| 1,894 B | 25 Mbps | 790 / 389 | 583 / 339 | 379 / 268 | 219 / 187 |
+| 1,894 B | 50 Mbps | 958 / 420 | 790 / 389 | 583 / 339 | 379 / 268 |
+| 1,894 B | 100 Mbps | 1,024 / 437 | 958 / 420 | 790 / 389 | 583 / 339 |
+| 2,200 B | 15 Mbps | 552 / 305 | 371 / 248 | 221 / 179 | 118 / 113 |
+| 2,200 B | 25 Mbps | 682 / 335 | 503 / 292 | 327 / 231 | 189 / 161 |
+| 2,200 B | 50 Mbps | 828 / 362 | 682 / 335 | 503 / 292 | 327 / 231 |
+| 2,200 B | 100 Mbps | 927 / 377 | 828 / 362 | 682 / 335 | 503 / 292 |
+
+At the [draft size of 1,894 B](https://github.com/ethereum/consensus-specs/blob/db79612ac83480ac57630f7dd2828418689a12c7/specs/_features/pq/beacon-chain.md#L382-L386), an ordinary block needs 256 signatures for 8,192 seats or 512 for 16,384. One missed proposal doubles those counts if every vote is available.
+
+- **25 Mbps at 2×.** The primary fit allows 583 signatures, enough for all 512 votes after one miss at 8,192 seats. The conservative fit allows 339, leaving room for 83 older votes after the 256 fresh votes.
+- **25 Mbps at 4×.** The two fits allow 379 and 268 signatures. Both fit the 256 fresh votes, leaving 123 or 12 places for older votes.
+- **25 Mbps at 8×.** The two fits allow 219 and 187 signatures. Even an ordinary 8,192-seat block falls short by 37 or 69 places. At 50 Mbps and 8×, the per-transfer speed doubles to 6.25 Mbps, matching 25 Mbps at 4×.
+
+The count uses unrounded import times strictly below 3,000 ms. For example, at 25 Mbps and 2× with 2,200 B signatures, the primary fit puts 503 signatures at 2,998.49 ms and 504 at 3,001.23 ms. Reserving 150 ms lowers the budget to 448. The model cannot resolve a few milliseconds of margin or guarantee timely import.
+
+The [draft cap](https://github.com/ethereum/consensus-specs/blob/db79612ac83480ac57630f7dd2828418689a12c7/specs/_features/pq/beacon-chain.md#L492-L502) limits the result to 1,024 signatures. We assume no attester slashings and at most 16 attestation groups. Each extra signature adds the same cost to each observation at fixed settings, preserving the Sepolia ranking.
+
+[Explore the signature budget](https://m1kuw1ll.github.io/pq-orbit-block-timing/#capacity) or [download 64 default cases](signature_capacity.csv). The CSV includes both the timing-only maximum and the capped count. Negative spare counts indicate a shortfall.
+
 ## What the devnet gossip changes tell us
 
 The [ethPandaOps transport comparison](https://github.com/ethpandaops/pq-devnets/blob/ad52e53727e8b510d86f36c987ad71217b77149f/md/pq-devnet-4.md#L7-L25) changes aggregate proof delivery from GossipSub on devnet 2 to WOOF over Waggle on devnet 3 and announce and pull (WAP) on devnet 4. [WAP telemetry](https://github.com/ethpandaops/pq-devnets/pull/98) tracks proof requests and suppression.
@@ -53,8 +80,8 @@ If the block itself is sent in pieces, as in [Nashatyrev’s simulation](https:/
 
 ## Explore the estimates
 
-- Choose both signature sizes, 1,894 B or 2,200 B. The headline, missed-block table and conclusion share this selection. The headline and conclusion each have a checkbox to reveal 10,000, 12,000 and 14,000 attesters.
-- The missed-block comparison shares the detailed upload speed and has its own upload pattern selector. It opens at 25 Mbps and 2×.
+- Choose both signature sizes, 1,894 B or 2,200 B. The headline, missed-block table, signature budget and conclusion share this selection. The headline and conclusion each have a checkbox to reveal 10,000, 12,000 and 14,000 attesters.
+- Select a cell in the capacity table to update the timing details and missed-block comparison. Both start at 25 Mbps and 2×.
 - Filter the detailed timing and component tables by upload pattern. Both summary tables always show all four patterns.
 - Adjust extra proposer signing time, verification cost, upload speed and the Sepolia timing percentile. The copy limits show how much upload delay each scenario can absorb before reaching 3 s.
 
@@ -75,7 +102,7 @@ python3 -m venv .venv
 node test.js
 ```
 
-The build writes `index.html`, `catchup_timings.csv` and the local `timing_components.csv`. It verifies the two regressions and checks the copy limits against the slot-level timing calculation. The tests check the report’s initial rendering, both intermediate-count controls, all signature selections, all nonempty combinations of upload filters and the 64 catch-up comparisons. The CSV uses Sepolia p95, 58.9 ms of extra proposer signing and 43 µs per vote check.
+The build writes `index.html`, `catchup_timings.csv`, `signature_capacity.csv` and the local `timing_components.csv`. It verifies the two regressions and checks the copy limits against the slot-level timing calculation. The tests check the report’s initial rendering, both intermediate-count controls, all signature selections, all nonempty combinations of upload filters and the 64 catch-up comparisons. Capacity tests verify the last fitting count and its successor across 3,456 settings including both deadlines, plus the 64 default rows. Both default CSVs use Sepolia p95, 58.9 ms of extra proposer signing and 43 µs per vote check.
 
 ## Inputs and provenance
 

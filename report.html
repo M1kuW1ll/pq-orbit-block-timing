@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="author" content="Fei Wu">
+<meta name="description" content="Estimate PQ-Orbit consensus block import times for 6,144 attesters under Izar v1.7.5. Explore proposer upload, missed slots and vote capacity.">
+<title>PQ-Orbit block timing for 6,144 attesters · Izar v1.7.5</title>
+<style>{{style}}</style></head><body>
+<main>
+<header>
+<div class="mast"><span class="kicker">Ethereum &nbsp;/&nbsp; PQ-Orbit</span><a href="https://github.com/ethereum/consensus-specs/releases/tag/v1.7.5">Izar v1.7.5</a></div>
+<h1>PQ-Orbit block timing for 6,144 attesters</h1>
+<p class="byline">By <b>Fei Wu</b> &nbsp;·&nbsp; Updated <time datetime="2026-12-31">31 December 2026</time></p>
+<p class="lead" id="lead" aria-live="polite">{{lead}}</p>
+<p>The <a href="{{spec}}configs/mainnet.yaml#L160-L165">Izar development specification</a> selects <b>5,120 Core</b> and <b>1,024 Orbit</b> attesters per epoch. That gives 192 votes per slot at full participation, each with a <a href="{{spec}}specs/izar/beacon-chain.md#L391">2,264-byte XMSS signature</a>.</p>
+<nav aria-label="Report sections"><a href="#catchup">Missed blocks</a><a href="#capacity">Signature capacity</a><a href="#breakdown">Timing components</a><a href="#network">Bandwidth and storage</a><a href="#conclusion">Conclusion</a></nav>
+</header>
+<section id="overview">
+<h2>Can a node import the block before 3 seconds?</h2>
+<p>The clock starts at the beginning of the slot. The multiplier shows how many simultaneous transfers share the proposer’s uplink equally. Select a cell to update the report.</p>
+<div class="line"><div class="tabs" id="scenarios" role="group" aria-label="Votes offered to the next block">
+<button type="button" data-scenario="192" aria-pressed="true">Ordinary</button><button type="button" data-scenario="384" aria-pressed="false">One miss</button><button type="button" data-scenario="576" aria-pressed="false">Two misses</button>
+</div><span id="selectedCase" class="tag">{{selectedCase}}</span></div>
+<div class="tablewrap"><table id="headline" class="grid" aria-label="Modeled import times by proposer upload speed and sharing pattern">
+<thead><tr><th scope="col">Proposer upload pattern</th><th scope="col">15 Mbps</th><th scope="col">25 Mbps</th><th scope="col">50 Mbps</th><th scope="col">100 Mbps</th></tr></thead>
+<tbody id="headlinebody">{{headlinebody}}</tbody></table></div>
+<p id="headlinekey" class="fine">{{headlinekey}}</p>
+<div class="legend"><span><i class="straddle"></i>Crosses 3 s</span><span><i class="late"></i>Over 3 s</span><span><i class="edge"></i>Rounds to 3.00 s</span><a href="#settings" id="settingslink">Timing assumptions</a></div>
+<p id="verdict" class="take" aria-live="polite">{{verdict}}</p>
+<p class="fine" id="baseline">{{baseline}}</p>
+<p class="fine">These modeled ranges cannot tell us how often blocks arrive late. The <a href="{{spec}}specs/gloas/fork-choice.md#L1016-L1028">timeliness test</a> applies at each node. The threshold is <a href="{{spec}}configs/mainnet.yaml#L77-L103">25% of a 12 s slot</a>. A later block can still be valid.</p>
+<details id="settings"><summary>Timing assumptions and controls</summary>
+<div class="settings">
+<label>Paired Sepolia percentile<select id="percent"><option value="90">90th</option><option value="95" selected>95th</option><option value="99">99th</option></select></label>
+<label>Extra proposer signing<select id="sign"><option value="{{median}}">58.9 ms · median proxy</option><option value="{{high}}">234.1 ms · p95 proxy</option><option value="0">0 ms · no increment</option></select></label>
+<label>Verification per vote<select id="verify"><option value="43">43 µs</option><option value="26">26 µs</option><option value="0">0 µs · cached</option></select></label>
+</div>
+<p>Signing and verification are benchmark proxies. Propagation is fixed for each block size and propagation fit. Any additional decoding and state processing must fit in the remaining time.</p>
+<button id="reset" type="button">Reset all settings</button>
+</details>
+<details><summary>What do 1×, 2×, 4× and 8× mean?</summary>
+<p>The multiplier models how the proposer shares its upload bandwidth until the first peer has a complete block. At <b>1×</b> one transfer can use the full uplink. Prioritizing a single peer can approach this case. At <b>2×</b> or <b>4×</b>, two or four transfers share the link equally.</p>
+<p>At <b>8×</b>, eight simultaneous transfers each get one eighth of the link. Eight is the <a href="{{spec}}specs/phase0/p2p-interface.md#L524-L526">GossipSub mesh target</a>. Peer count alone does not reveal the first transfer time. Scheduling, duplicate suppression and flood publishing can change it.</p>
+<p><a href="https://eips.ethereum.org/EIPS/eip-7870#bandwidth">EIP-7870</a> recommends <b>25 Mbps upload</b> for attesters and validators using MEV-Boost and <b>50 Mbps</b> for local block builders. We use 15 Mbps for a constrained uplink and 100 Mbps for a well-connected proposer. Under <a href="{{spec}}specs/gloas/validator.md#block-and-sidecar-proposal">Gloas</a>, the proposer broadcasts the consensus block even when a builder supplies the execution payload.</p>
+</details>
+</section>
+
+<section id="catchup">
+<div class="kicker">Missed blocks</div>
+<h2>How long does the next block take?</h2>
+<p>One missed beacon block can leave 192 older votes waiting alongside 192 fresh votes. Including only Core votes from the older slot brings the average down from 384 to 352 signatures. Two consecutive misses can leave three batches of votes.</p>
+<div class="controls"><label>Proposer upload<select id="catchSpeed"><option value="15">15 Mbps</option><option value="25" selected>25 Mbps</option><option value="50">50 Mbps</option><option value="100">100 Mbps</option></select></label><label>Upload pattern<select id="catchPattern"><option value="1">1×</option><option value="2" selected>2×</option><option value="4">4×</option><option value="8">8×</option></select></label><a href="#settings" id="catchSettings">Timing assumptions</a></div>
+<div class="tablewrap"><table id="afterMiss" class="paired" aria-label="Import times before and after missed blocks">
+<thead><tr><th scope="col">Votes included</th><th scope="col" class="primary">Primary propagation fit</th><th scope="col" class="conservative">Conservative propagation fit</th></tr></thead>
+<tbody id="catchBody">{{catchBody}}</tbody></table></div>
+<p class="fine ruler"><i aria-hidden="true"></i> The vertical mark shows 3 seconds. All bars use the same scale.</p>
+<p class="take" id="catchResult" aria-live="polite">{{catchResult}}</p>
+<p class="fine" id="catchInputs">{{catchInputs}}</p>
+<details><summary>Why might fewer than 576 votes fit?</summary>
+<p>The <a href="{{spec}}presets/mainnet/izar.yaml#L18-L24">Izar limits</a> allow 576 total attestation signatures, including up to 96 from Orbit, in at most 16 attestation records. We assume all votes are available, enough records remain and there is no earlier backlog.</p>
+<p>The <a href="{{spec}}specs/izar/beacon-chain.md#L1669-L1677">combined attesting set</a> is <a href="{{spec}}specs/phase0/beacon-chain.md#L1527-L1543">shuffled into committees</a>. A slot averages 160 Core and 32 Orbit votes. The exact mix varies. If three full batches come from one epoch, a uniform shuffle puts more than 96 Orbit votes in those batches in <b>{{chance}}%</b> of assignments. The mean excess across all assignments is <b>{{excess}} votes</b>. This calculation conditions on three full batches and says nothing about the frequency of misses.</p>
+<p>We use the hypergeometric distribution for 576 draws from 6,144 seats, including 1,024 Orbit seats. The 576-signature row shows the time for a full block whenever the mix permits it. Keeping only older Core votes is an illustrative inclusion policy. The <a href="{{spec}}specs/izar/validator.md#L404-L495">grouping helper</a> takes votes in the order supplied.</p>
+</details>
+</section>
+
+<section id="capacity">
+<div class="kicker">Signature capacity</div>
+<h2>How many signatures fit before 3 seconds?</h2>
+<p>Each cell shows the <b class="ink-primary">primary propagation fit</b> / <b class="ink-conservative">conservative propagation fit</b>. Choose a cell to see how much capacity remains after 192 fresh votes.</p>
+<div class="tablewrap"><table class="grid" aria-label="Signature budgets by upload speed and pattern">
+<thead><tr><th scope="col">Upload</th><th scope="col">1×</th><th scope="col">2×</th><th scope="col">4×</th><th scope="col">8×</th></tr></thead>
+<tbody id="capacityGrid">{{capacityGrid}}</tbody></table></div>
+<p class="fine" id="capacityInputs">{{capacityInputs}}</p>
+<div class="controls"><label>Proposer upload<select id="capacitySpeed"><option value="15">15 Mbps</option><option value="25" selected>25 Mbps</option><option value="50">50 Mbps</option><option value="100">100 Mbps</option></select></label><label>Upload pattern<select id="capacityPattern"><option value="1">1×</option><option value="2" selected>2×</option><option value="4">4×</option><option value="8">8×</option></select></label><a href="#settings" id="capacitySettings">Timing assumptions</a></div>
+<p id="capacitySetting" class="tag">{{capacitySetting}}</p>
+<div class="tablewrap"><table class="paired" id="capacityTable" aria-label="Capacity and recovery under constant proposer bandwidth">
+<thead><tr><th scope="col">Recovery after one miss</th><th scope="col" class="primary">Primary propagation fit</th><th scope="col" class="conservative">Conservative propagation fit</th></tr></thead>
+<tbody id="capacityBody">{{capacityBody}}</tbody></table></div>
+<p class="take" id="capacityExample" aria-live="polite">{{capacityExample}}</p>
+<p class="fine">Only the reserve row uses a 2.85 s budget. The recovery rows assume fresh votes first, constant capacity, no further misses and no binding Orbit or record limits. A dash means even the fresh batch exceeds capacity.</p>
+<details><summary>Why does the 240-signature threshold matter?</summary>
+<p>After one miss, the older votes can still earn <a href="{{spec}}specs/gloas/beacon-chain.md#L1411-L1421">timely source credit</a> at inclusion delays 2, 3, 4 and 5. Serving 192 fresh votes first leaves four opportunities to include the older 192 votes. That requires 48 extra places per block on average, or <b>240 places in total</b> per block with constant capacity.</p>
+<p>At 224 signatures per block, only 32 places remain each time. At least 64 older votes lose timely source credit. Later inclusion cannot recover a missed head flag.</p>
+</details>
+<details><summary>How is the last fitting signature counted?</summary>
+<p>At fixed settings, each signature adds the same transfer, propagation and verification time to every Sepolia observation. We take the largest integer count with unrounded time strictly below the chosen target, then cap it at 576. The model cannot resolve a few milliseconds of margin. Times that round to 3.00 s are marked at the deadline.</p>
+</details>
+</section>
+
+<section id="breakdown">
+<div class="kicker">Timing components</div>
+<div class="line"><h2>Where the time goes</h2><span id="partLabel" class="tag">{{partLabel}}</span></div>
+<p>Use one spread row in each total. The proposer signs before publication. The attester signs after choosing a head, outside this calculation. The execution payload and blobs travel separately. We assume the previous slot’s execution and data availability have finished.</p>
+<div class="tablewrap" role="region" tabindex="0" aria-label="Timing components by vote count"><table id="parts">
+<thead><tr><th scope="col">Signatures in block</th><th scope="col">192</th><th scope="col">352</th><th scope="col">384</th><th scope="col">576</th></tr></thead>
+<tbody id="partsbody">{{partsbody}}</tbody></table></div>
+<p id="ref" class="fine">{{ref}}</p>
+<p class="fine">A negative value means import finishes after 3 s. Additional decoding, hashing and state-transition work on larger blocks remains unmeasured. We reuse ordinary-slot timings after a miss.</p>
+<details id="measurement"><summary>How we estimate each component</summary>
+<dl>
+<dt>First gossip and import gap</dt>
+<dd>We matched 792,122 pairs of <a href="{{events}}">Beacon API events</a> on 45,986 Sepolia Gloas blocks from 4–10 December 2026. First gossip is the earliest report after gossip validation. The gap measures the time between 90% gossip and 90% block-event coverage among the same reporters, a median of 17 per block. Their respective medians were 195 ms and 51 ms. Both include reporting delay.</dd>
+<dt>Extra proposer signing</dt>
+<dd>We benchmarked 256 prepared-key signatures on an Apple M4 Pro with different XMSS parameters. The 58.9 ms median and 234.1 ms p95 are illustrative increments. The Sepolia first-gossip observation already includes proposal work.</dd>
+<dt>Extra proposer upload</dt>
+<dd>We add 32 KiB of other compressed data to the included signatures, subtract the observed Sepolia block bytes and divide the extra bits by the available upload rate per transfer. We rank the adjusted, paired Sepolia observations for each upload pattern.</dd>
+<dt>Propagation after first gossip</dt>
+<dd>We use the Local blocks in <a href="{{notebook}}">Toni Wahrstätter’s block-propagation analysis</a>. Each size bin gives the median time from first gossip to 90% gossip coverage among roughly 125 mainnet sentries. This is a separate observer panel. With size S in KiB, the primary propagation fit weights bins by size and gives <b>537.53 + 0.59877 × S</b> ms. The conservative propagation fit also weights by observation count and gives <b>216.53 + 1.96198 × S</b> ms.</dd>
+<dt>Signature verification</dt>
+<dd>We allow one serial check per included vote at the high end of the <a href="{{checks}}">published 26–43 µs range</a>. At 43 µs, 192 checks take 8.3 ms. Clients may <a href="{{spec}}specs/izar/validator.md#L342-L348">reuse verified signatures</a> if the bytes, public key and signing root match.</dd>
+</dl>
+<p class="note">Only five Local observations exceeded 500 KiB. The model extrapolates from smaller blocks and holds propagation fixed at each size. A percentile over Sepolia observations cannot establish the probability of timely Izar import or how much stake sees the block in time.</p>
+</details>
+<details id="upload"><summary>How much concurrent upload can the proposer afford?</summary>
+<p class="tag" id="copyLabel">{{copyLabel}}</p>
+<div class="tablewrap"><table class="paired" id="copylimits"><thead><tr><th scope="col">Votes included</th><th scope="col" class="primary">Primary propagation fit</th><th scope="col" class="conservative">Conservative propagation fit</th></tr></thead>
+<tbody id="copybody">{{copybody}}</tbody></table></div>
+<p>The multiplier must stay below the displayed approximate threshold. One unit is the delay of a single transfer at the full uplink speed. “None” means the other work already takes 3 s. “&lt;1×” means insufficient time for one full transfer. Each threshold comes from solving the deadline for each Sepolia block and ranking those limits.</p>
+</details>
+</section>
+
+<section id="network">
+<div class="kicker">Bandwidth and storage</div>
+<h2>How much traffic does an ordinary slot generate?</h2>
+<p>At full participation the modeled consensus block carries <b>{{block_kib}} KiB</b>. Including individual votes and payload timeliness messages, one copy of each message averages <b>{{avg_mbps}} Mbps</b> over 12 seconds. The proposer must send the block much earlier in the slot.</p>
+<details><summary>Message sizes and annual storage</summary>
+<p>We count {{vote_kib}} KiB for 192 <a href="{{spec}}specs/izar/beacon-chain.md#L1063-L1075">individual attestations</a> (144 B of metadata each) and {{ptc_kib}} KiB for <a href="{{spec}}presets/mainnet/izar.yaml#L5-L6">64 payload timeliness committee</a> messages (50 B of metadata each). The latter travel <a href="{{spec}}specs/izar/validator.md#L518-L523">outside the block</a>. These are unique message sizes before duplicate gossip, framing or transport overhead.</p>
+<p>Keeping every block would require about {{blocks_tb}} TB per year, including {{signatures_tb}} TB of raw attestation signatures. Two epochs of individual votes would take about {{cache_mb}} MB. These estimates assume a 365-day year, every vote included once and no pruning. They exclude execution data, blobs and database overhead.</p>
+</details>
+<details id="devnets"><summary>What would change the propagation model?</summary>
+<p>The <a href="{{spec}}specs/izar/p2p-interface.md#L54-L68">Izar networking specification</a> uses one attestation subnet. Nodes relay <a href="{{spec}}specs/izar/p2p-interface.md#L297-L324">consensus blocks over GossipSub</a>. Aggregate-proof experiments measure a different message path.</p>
+<p>The <a href="https://notes.ethereum.org/@ethpandaops/orb-devnet-2">Orb devnet-2 test plan</a> varies load and introduces deliberately delayed proposals. Its <a href="https://github.com/ethereum/consensus-specs/blob/3da78e0f1886539ed991758d1f278d6370a19f4d/presets/mainnet/izar.yaml#L18-L24">measurement limits differ</a> from this preset. To recalibrate, compare recovery blocks and ordinary blocks of similar size, separate delayed proposers and measure publication, first complete receipt, 90% receipt and import across clients.</p>
+</details>
+</section>
+
+<section id="conclusion">
+<div class="kicker" id="conclusionlabel">{{conclusionlabel}}</div>
+<div class="line"><h2>Which blocks fit before 3 seconds?</h2><label>Proposer upload<select id="conclusionSpeed"><option value="15">15 Mbps</option><option value="25" selected>25 Mbps</option><option value="50">50 Mbps</option><option value="100">100 Mbps</option></select></label></div>
+<div class="tablewrap"><table id="comparison" aria-label="Timing for ordinary and full one-miss blocks">
+<thead><tr><th scope="col">Proposer upload pattern</th><th scope="col">1×</th><th scope="col">2×</th><th scope="col">4×</th><th scope="col">8×</th></tr></thead>
+<tbody id="comparisonbody">{{comparisonbody}}</tbody></table></div>
+<p id="decision">{{decision}}</p>
+<p id="primarydecision">{{primarydecision}}</p>
+<p class="fine">We give the conservative propagation fit more weight for planning. Its steeper slope tests sensitivity to slower propagation. It provides no statistical upper bound.</p>
+<p class="fine" id="conclusioninputs">{{conclusioninputs}}</p>
+</section>
+<footer><a href="#overview">Back to timing results ↑</a><a href="{{repo}}">Project on GitHub</a><a href="{{spec}}configs/mainnet.yaml#L101-L106">Gloas timing</a></footer>
+</main>
+<script type="application/json" id="timingData">{{payload}}</script><script>{{script}}</script></body></html>

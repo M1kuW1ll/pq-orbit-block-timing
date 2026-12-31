@@ -18,7 +18,8 @@ SIG, PTC, CAP, ORBIT_CAP, GROUPS = 2264, 64, 576, 96, 16
 OLDER_CORE = FRESH + CORE // SLOTS
 SIGNATURES = [FRESH, OLDER_CORE, FRESH * 2, FRESH * 3]
 FITS = {'tail': 'Primary propagation fit', 'count': 'Conservative propagation fit'}
-SPEEDS, PATTERNS = [15, 25, 50, 100], [1, 2, 4, 8]
+SPEEDS, PATTERNS = [15, 25, 50, 100], [1, 2, 4, 5, 8]
+DEFAULT_PATTERN = 4
 PERCENTILES, CHECKS = [95, 90, 99], [43, 26, 0]
 
 
@@ -118,7 +119,7 @@ def export(rows, inputs, signing):
             spare, b - 2*FRESH, min(CAP, max(0, limit(2850))),
             math.ceil(FRESH/spare) if spare > 0 else '',
             max(0, FRESH - 4*spare) if spare >= 0 else ''])
-    assert len(catchup) == len(capacity) == 32
+    assert len(catchup) == len(capacity) == len(SPEEDS) * len(PATTERNS) * len(FITS)
     shared = ['upload_mbps', 'upload_multiplier', 'signature_bytes', 'propagation']
     write_csv('catchup_timings', shared + ['ordinary_192_ms', 'one_miss_all_384_ms',
         'one_miss_late_core_only_352_ms', 'modeled_saving_ms', 'two_misses_up_to_576_ms'], catchup)
@@ -145,8 +146,9 @@ def summary(inputs, notebook, events, check_source):
     signing = [median, high, 0]
     export(rows, inputs, signing)
     limits = copy_limits(rows, signing, panel)
-    defaults = dict(up=25, k=2, percent=95, sign=median, verify=43, scenario=FRESH)
+    defaults = dict(up=25, k=DEFAULT_PATTERN, percent=95, sign=median, verify=43, scenario=FRESH)
     payload = json.dumps(dict(rows=rows, limits=limits, defaults=defaults, cap=CAP, sig=SIG,
+                              patterns=PATTERNS, speeds=SPEEDS,
                               fresh=FRESH, coreOnly=OLDER_CORE, fits=FITS), separators=(',', ':'))
     style = (ROOT / 'timing_summary.css').read_text()
     script = (ROOT / 'timing_summary.js').read_text()
@@ -162,7 +164,12 @@ def summary(inputs, notebook, events, check_source):
     spec, repo = SPEC, GITHUB
     source = (ROOT / 'report.html').read_text()
     # Plain substitutions keep markup separate from the calculations and the JS payload.
+    pattern_options = ''.join(
+        f'<option value="{k}"{" selected" if k == DEFAULT_PATTERN else ""}>{k}×</option>'
+        for k in PATTERNS)
+    pattern_headers = ''.join(f'<th scope="col">{k}×</th>' for k in PATTERNS)
     values = dict(view, spec=spec, repo=repo, notebook=notebook, events=events, checks=check_source,
+                  pattern_options=pattern_options, pattern_headers=pattern_headers,
                   median=median, high=high, chance=f'{chance:.1f}', excess=f'{excess:.1f}',
                   block_kib=f'{block/1024:,.1f}', vote_kib=f'{votes/1024:,.1f}',
                   ptc_kib=f'{messages/1024:,.1f}', avg_mbps=f'{(block+votes+messages)*8/12/1e6:.3f}',

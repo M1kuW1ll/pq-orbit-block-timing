@@ -6,14 +6,13 @@ const range=ts=>{
   const lo=sec(Math.min(...ts)), hi=sec(Math.max(...ts));
   return lo===hi?lo:lo.slice(0,-2)+'–'+hi;
 };
-const speeds=[15,25,50,100], patterns=[1,2,4,8];
 const edge=t=>sec(t)==='3.00 s';
 const color=ts=>ts.some(edge)?'edge':Math.min(...ts)>=3000?'late':Math.max(...ts)>=3000?'straddle':'';
 const cell=ts=>'<td class="'+color(ts)+'">'+range(ts)+'</td>';
 const limitText=n=>n<=0?'None':n<1?'&lt;1×':n.toFixed(1)+'×';
 const margin=t=>edge(t)?'At deadline':(t>3000?'−':'+')+fmt(Math.round(Math.abs(3000-t)))+' ms';
 function calculate(model,{up:u,k,percent:p,sign:x,verify:v,scenario:q}){
-  const {fresh,coreOnly,cap,fits}=model;
+  const {fresh,coreOnly,cap,fits,patterns,speeds}=model;
   const names=Object.keys(fits);
   const full=fresh*2, double=fresh*3;
   const counts=[fresh,coreOnly,full,double];
@@ -83,7 +82,7 @@ function calculate(model,{up:u,k,percent:p,sign:x,verify:v,scenario:q}){
     return button(speed,pattern,'<b>'+a.n+'</b> / '+b.n,
       'Primary propagation fit '+a.n+', conservative propagation fit '+b.n);
   }).join('')+'</tr>').join('');
-  view.capacitySetting=setting+' · '+(u/k)+' Mbps per transfer';
+  view.capacitySetting=setting+' · '+(u/k)+' Mbps to the first peer';
   const metric=(label,fn,css='')=>row(label,current.map(fn),css);
   view.capacityBody=metric('Maximum before 3 s',r=>'<strong>'+r.n+'</strong>','emph')+
     metric('Maximum with 150 ms reserve',r=>r.reserve)+
@@ -132,9 +131,9 @@ function calculate(model,{up:u,k,percent:p,sign:x,verify:v,scenario:q}){
       const label=n===fresh?'An ordinary block':'A block with all 384 votes after one miss';
       const places=good.map(j=>j+'×');
       const list=places.length>1?places.slice(0,-1).join(', ')+' and '+places.at(-1):places[0];
-      const phrase=good.length===4?'stays below 3 s at all four upload patterns':
+      const phrase=good.length===patterns.length?'stays below 3 s for every upload pattern':
         good.length?'stays below 3 s at '+list:
-        boundary.length?'has no clear margin below 3 s':'exceeds 3 s at all four upload patterns';
+        boundary.length?'has no clear margin below 3 s':'exceeds 3 s for every upload pattern';
       return label+' '+phrase+'.'+(boundary.length?' At '+boundary.map(j=>j+'×').join(', ')+', the estimate rounds to 3.00 s.':'');
     };
     return '<strong>'+fits[fit]+'</strong> · '+result(fresh)+' '+result(full);

@@ -52,6 +52,13 @@ tr:last-child td,tbody tr:last-child th{border-bottom:0}
 .grid td+td,.grid thead th+th{border-left:1px solid #e1ece9}
 .grid th[scope=row]{background:#f5f9f7}
 #capacityGrid button{color:var(--blue);font-weight:590}
+#clientTable{line-height:1.45}
+#clientTable th,#clientTable td{text-align:left;vertical-align:top;padding:14px 16px}
+#clientTable tr>:first-child{width:16%}
+#clientTable tr>:nth-child(2){width:15%;text-align:center}
+#clientTable tbody tr>:nth-child(2){font-size:17px;line-height:1.25}
+#clientTable tbody td:last-child a{font-weight:540;text-decoration-color:#88b5a8}
+#clientTable tbody tr:hover{background:#f5f9f7}
 #capacityGrid b,.ink-primary,#primarydecision strong{color:var(--green)}
 .ink-conservative,#decision strong{color:var(--blue)}
 .primary{color:var(--green);background:var(--pale)}
@@ -130,6 +137,15 @@ dd{margin:4px 0 13px}
   .grid thead th,#comparison thead th{font-size:clamp(10px,2.75vw,13px);overflow-wrap:anywhere}
   #capacityGrid button{padding:5px 2px;min-height:50px}
   #capacityGrid b{display:inline-block}
+  #clientTable,#clientTable tbody{display:block}
+  #clientTable thead{position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}
+  #clientTable tbody tr{display:grid;grid-template-columns:1fr auto;gap:8px;padding:13px 14px}
+  #clientTable tbody tr+tr{border-top:1px solid var(--line)}
+  #clientTable tbody tr>*{border:0;padding:0}
+  #clientTable tbody tr>:first-child,#clientTable tbody tr>:nth-child(2){width:auto}
+  #clientTable tbody tr>:nth-child(2){font-size:14px}
+  #clientTable tbody tr>:nth-child(2)::before{content:"Mesh target ";font-size:12px;color:var(--muted)}
+  #clientTable tbody td:last-child{grid-column:1/-1;font-size:14px}
   #afterMiss small{font-size:11px}
   .bar-value{font-size:14px}
   .track{margin-inline:3px}
@@ -144,8 +160,8 @@ dd{margin:4px 0 13px}
   #parts{font-size:12px}
   #parts tr>:first-child{min-width:125px}
   #parts tr>*{padding:8px}
-  #comparison tr>:first-child{width:35%}
-  #comparison td{padding-inline:1px;white-space:nowrap}
+  #comparison tr>:first-child{width:32%}
+  #comparison td{border-left:1px solid var(--line);padding-inline:1px;white-space:nowrap}
   #comparison small{font-size:10.5px;line-height:1.24}
   #headline button{line-height:1.42}
   #headline wbr{display:block}

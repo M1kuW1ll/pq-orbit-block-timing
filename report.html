@@ -12,11 +12,11 @@
 <p class="byline">By <b>Fei Wu</b> &nbsp;·&nbsp; Updated <time datetime="2026-12-31">31 December 2026</time></p>
 <p class="lead" id="lead" aria-live="polite">{{lead}}</p>
 <p>The <a href="{{spec}}configs/mainnet.yaml#L160-L165">Izar development specification</a> selects <b>5,120 Core</b> and <b>1,024 Orbit</b> attesters per epoch. That gives 192 votes per slot at full participation, each with a <a href="{{spec}}specs/izar/beacon-chain.md#L391">2,264-byte XMSS signature</a>.</p>
-<nav aria-label="Report sections"><a href="#catchup">Missed blocks</a><a href="#capacity">Signature capacity</a><a href="#breakdown">Timing components</a><a href="#network">Bandwidth and storage</a><a href="#conclusion">Conclusion</a></nav>
+<nav aria-label="Report sections"><a href="#catchup">Missed blocks</a><a href="#capacity">Signature capacity</a><a href="#clients">Client uploads</a><a href="#breakdown">Timing components</a><a href="#network">Bandwidth and storage</a><a href="#conclusion">Conclusion</a></nav>
 </header>
 <section id="overview">
 <h2>Can a node import the block before 3 seconds?</h2>
-<p>The clock starts at the beginning of the slot. The multiplier shows how many simultaneous transfers share the proposer’s uplink equally. Select a cell to update the report.</p>
+<p>We estimate how long import takes from slot start. The <a href="#clients">4× default</a> assumes the first peer to receive a complete block gets a quarter of the proposer’s upload bandwidth. Select a cell to update the report.</p>
 <div class="line"><div class="tabs" id="scenarios" role="group" aria-label="Votes offered to the next block">
 <button type="button" data-scenario="192" aria-pressed="true">Ordinary</button><button type="button" data-scenario="384" aria-pressed="false">One miss</button><button type="button" data-scenario="576" aria-pressed="false">Two misses</button>
 </div><span id="selectedCase" class="tag">{{selectedCase}}</span></div>
@@ -37,9 +37,9 @@
 <p>Signing and verification are benchmark proxies. Propagation is fixed for each block size and propagation fit. Any additional decoding and state processing must fit in the remaining time.</p>
 <button id="reset" type="button">Reset all settings</button>
 </details>
-<details><summary>What do 1×, 2×, 4× and 8× mean?</summary>
-<p>The multiplier models how the proposer shares its upload bandwidth until the first peer has a complete block. At <b>1×</b> one transfer can use the full uplink. Prioritizing a single peer can approach this case. At <b>2×</b> or <b>4×</b>, two or four transfers share the link equally.</p>
-<p>At <b>8×</b>, eight simultaneous transfers each get one eighth of the link. Eight is the <a href="{{spec}}specs/phase0/p2p-interface.md#L524-L526">GossipSub mesh target</a>. Peer count alone does not reveal the first transfer time. Scheduling, duplicate suppression and flood publishing can change it.</p>
+<details><summary>What do 1×, 2×, 4×, 5× and 8× mean?</summary>
+<p>The multiplier scales the time to upload the extra block bytes until the first complete copy arrives. At <b>1×</b> that transfer uses the entire uplink. At <b>2×</b> it gets 50% on average, at <b>4×</b> it gets 25%, at <b>5×</b> it gets 20% and at <b>8×</b> it gets 12.5%.</p>
+<p>The <a href="{{spec}}specs/phase0/p2p-interface.md#L524-L526">GossipSub mesh target</a> is eight. <a href="#clients">Client implementations</a> differ in their target and how they submit blocks to peers. The 4× starting point is a modeling choice.</p>
 <p><a href="https://eips.ethereum.org/EIPS/eip-7870#bandwidth">EIP-7870</a> recommends <b>25 Mbps upload</b> for attesters and validators using MEV-Boost and <b>50 Mbps</b> for local block builders. We use 15 Mbps for a constrained uplink and 100 Mbps for a well-connected proposer. Under <a href="{{spec}}specs/gloas/validator.md#block-and-sidecar-proposal">Gloas</a>, the proposer broadcasts the consensus block even when a builder supplies the execution payload.</p>
 </details>
 </section>
@@ -48,7 +48,7 @@
 <div class="kicker">Missed blocks</div>
 <h2>How long does the next block take?</h2>
 <p>One missed beacon block can leave 192 older votes waiting alongside 192 fresh votes. Including only Core votes from the older slot brings the average down from 384 to 352 signatures. Two consecutive misses can leave three batches of votes.</p>
-<div class="controls"><label>Proposer upload<select id="catchSpeed"><option value="15">15 Mbps</option><option value="25" selected>25 Mbps</option><option value="50">50 Mbps</option><option value="100">100 Mbps</option></select></label><label>Upload pattern<select id="catchPattern"><option value="1">1×</option><option value="2" selected>2×</option><option value="4">4×</option><option value="8">8×</option></select></label><a href="#settings" id="catchSettings">Timing assumptions</a></div>
+<div class="controls"><label>Proposer upload<select id="catchSpeed"><option value="15">15 Mbps</option><option value="25" selected>25 Mbps</option><option value="50">50 Mbps</option><option value="100">100 Mbps</option></select></label><label>Upload pattern<select id="catchPattern">{{pattern_options}}</select></label><a href="#settings" id="catchSettings">Timing assumptions</a></div>
 <div class="tablewrap"><table id="afterMiss" class="paired" aria-label="Import times before and after missed blocks">
 <thead><tr><th scope="col">Votes included</th><th scope="col" class="primary">Primary propagation fit</th><th scope="col" class="conservative">Conservative propagation fit</th></tr></thead>
 <tbody id="catchBody">{{catchBody}}</tbody></table></div>
@@ -67,10 +67,10 @@
 <h2>How many signatures fit before 3 seconds?</h2>
 <p>Each cell shows the <b class="ink-primary">primary propagation fit</b> / <b class="ink-conservative">conservative propagation fit</b>. Choose a cell to see how much capacity remains after 192 fresh votes.</p>
 <div class="tablewrap"><table class="grid" aria-label="Signature budgets by upload speed and pattern">
-<thead><tr><th scope="col">Upload</th><th scope="col">1×</th><th scope="col">2×</th><th scope="col">4×</th><th scope="col">8×</th></tr></thead>
+<thead><tr><th scope="col">Upload</th>{{pattern_headers}}</tr></thead>
 <tbody id="capacityGrid">{{capacityGrid}}</tbody></table></div>
 <p class="fine" id="capacityInputs">{{capacityInputs}}</p>
-<div class="controls"><label>Proposer upload<select id="capacitySpeed"><option value="15">15 Mbps</option><option value="25" selected>25 Mbps</option><option value="50">50 Mbps</option><option value="100">100 Mbps</option></select></label><label>Upload pattern<select id="capacityPattern"><option value="1">1×</option><option value="2" selected>2×</option><option value="4">4×</option><option value="8">8×</option></select></label><a href="#settings" id="capacitySettings">Timing assumptions</a></div>
+<div class="controls"><label>Proposer upload<select id="capacitySpeed"><option value="15">15 Mbps</option><option value="25" selected>25 Mbps</option><option value="50">50 Mbps</option><option value="100">100 Mbps</option></select></label><label>Upload pattern<select id="capacityPattern">{{pattern_options}}</select></label><a href="#settings" id="capacitySettings">Timing assumptions</a></div>
 <p id="capacitySetting" class="tag">{{capacitySetting}}</p>
 <div class="tablewrap"><table class="paired" id="capacityTable" aria-label="Capacity and recovery under constant proposer bandwidth">
 <thead><tr><th scope="col">Recovery after one miss</th><th scope="col" class="primary">Primary propagation fit</th><th scope="col" class="conservative">Conservative propagation fit</th></tr></thead>
@@ -83,6 +83,26 @@
 </details>
 <details><summary>How is the last fitting signature counted?</summary>
 <p>At fixed settings, each signature adds the same transfer, propagation and verification time to every Sepolia observation. We take the largest integer count with unrounded time strictly below the chosen target, then cap it at 576. The model cannot resolve a few milliseconds of margin. Times that round to 3.00 s are marked at the deadline.</p>
+</details>
+</section>
+
+<section id="clients">
+<div class="kicker">Client implementations</div>
+<h2>How do clients schedule block uploads?</h2>
+<p>All four clients use <a href="{{spec}}specs/izar/p2p-interface.md#L297-L324">GossipSub for the signed beacon block</a>. They submit the block to multiple peers without waiting for one peer to receive the whole block first. The mesh target is the number of peers a client aims to keep on that topic. Actual recipients and transfer rates vary.</p>
+<div class="tablewrap"><table id="clientTable" aria-label="Default GossipSub mesh targets and beacon block publishing behavior">
+<thead><tr><th scope="col">Client</th><th scope="col">Mesh target</th><th scope="col">How the proposer sends the block</th></tr></thead>
+<tbody>
+<tr><th scope="row"><a href="https://github.com/sigp/lighthouse/blob/d7f18bc3233f4a70ae5d0aadfef5c7b441c6dacd/beacon_node/http_api/src/publish_blocks.rs#L184-L214">Lighthouse</a></th><td><a href="https://github.com/sigp/lighthouse/blob/d7f18bc3233f4a70ae5d0aadfef5c7b441c6dacd/beacon_node/lighthouse_network/src/config.rs#L364-L440">5</a></td><td>With network load set to 3 by default, Lighthouse <a href="https://github.com/sigp/lighthouse/blob/d7f18bc3233f4a70ae5d0aadfef5c7b441c6dacd/third_party/libp2p/gossipsub/src/behaviour.rs#L832-L875">adds peers if the mesh is small</a> and <a href="https://github.com/sigp/lighthouse/blob/d7f18bc3233f4a70ae5d0aadfef5c7b441c6dacd/third_party/libp2p/gossipsub/src/behaviour.rs#L3222-L3252">queues a copy for each recipient</a>. <a href="https://github.com/sigp/lighthouse/blob/d7f18bc3233f4a70ae5d0aadfef5c7b441c6dacd/beacon_node/lighthouse_network/src/config.rs#L511-L525">Flood publishing is off</a>.</td></tr>
+<tr><th scope="row"><a href="https://github.com/OffchainLabs/prysm/blob/7bab605ec240be7a77f5b6087f917db891847bb4/beacon-chain/p2p/broadcaster.go#L674-L701">Prysm</a></th><td><a href="https://github.com/OffchainLabs/prysm/blob/7bab605ec240be7a77f5b6087f917db891847bb4/beacon-chain/p2p/pubsub.go#L22-L30">8</a></td><td>Prysm <a href="https://github.com/libp2p/go-libp2p-pubsub/blob/3f601799073f990c52235c1146ad7a14e1d42c1a/gossipsub.go#L1362-L1439">selects eligible mesh peers</a> and puts the block in <a href="https://github.com/libp2p/go-libp2p-pubsub/blob/3f601799073f990c52235c1146ad7a14e1d42c1a/gossipsub.go#L1621-L1633">each peer’s queue</a>. <a href="https://github.com/libp2p/go-libp2p-pubsub/blob/3f601799073f990c52235c1146ad7a14e1d42c1a/comm.go#L185-L275">Separate stream writers</a> send the queued messages.</td></tr>
+<tr><th scope="row"><a href="https://github.com/Consensys/teku/blob/9ec1920930cbea72078f76782ab53055653c5542/networking/eth2/src/main/java/tech/pegasys/teku/networking/eth2/gossip/BlockGossipManager.java#L53-L88">Teku</a></th><td><a href="https://github.com/Consensys/teku/blob/9ec1920930cbea72078f76782ab53055653c5542/networking/p2p/src/main/java/tech/pegasys/teku/networking/p2p/gossip/config/GossipConfig.java#L28-L39">8</a></td><td>Above 16 KiB, Teku <a href="https://github.com/libp2p/jvm-libp2p/blob/6b6fec6eeb64c82d1e5d4372b84c2a0b3af1b3ea/libp2p/src/main/kotlin/io/libp2p/pubsub/gossip/GossipRouter.kt#L736-L774">supplements a small mesh</a> when possible. It <a href="https://github.com/libp2p/jvm-libp2p/blob/6b6fec6eeb64c82d1e5d4372b84c2a0b3af1b3ea/libp2p/src/main/kotlin/io/libp2p/pubsub/gossip/GossipRouter.kt#L697-L721">queues the block for all selected peers before flushing</a>. The 16 KiB threshold controls flood publishing.</td></tr>
+<tr><th scope="row"><a href="https://github.com/ChainSafe/lodestar/blob/206cdbe08f4e6ff3243257dd6d6e527e79eeffc7/packages/beacon-node/src/network/network.ts#L367-L377">Lodestar</a></th><td><a href="https://github.com/ChainSafe/lodestar/blob/206cdbe08f4e6ff3243257dd6d6e527e79eeffc7/packages/beacon-node/src/network/gossip/scoringParameters.ts#L21-L26">8</a></td><td>With <a href="https://github.com/ChainSafe/lodestar/blob/206cdbe08f4e6ff3243257dd6d6e527e79eeffc7/packages/beacon-node/src/network/options.ts#L67-L71">flood publishing off by default</a>, Lodestar <a href="https://github.com/libp2p/js-libp2p/blob/53e0e8993a82ab3e967fdb0ed07f3e4e47abb966/packages/gossipsub/src/gossipsub.ts#L2071-L2092">supplements a small mesh</a> when possible. Its <a href="https://github.com/ChainSafe/lodestar/blob/206cdbe08f4e6ff3243257dd6d6e527e79eeffc7/packages/beacon-node/src/network/gossip/gossipsub.ts#L208-L220">batch publisher</a> <a href="https://github.com/libp2p/js-libp2p/blob/53e0e8993a82ab3e967fdb0ed07f3e4e47abb966/packages/gossipsub/src/gossipsub.ts#L2273-L2292">encodes the block once and sends the same bytes on each peer’s stream</a>.</td></tr>
+</tbody></table></div>
+<p class="take"><strong>Why start at 4×?</strong> All four clients can send to several peers at once. At 25 Mbps, 2× assumes the first peer to finish gets half the uplink (12.5 Mbps). We use a quarter (6.25 Mbps) as a more cautious starting point. Equal sharing across a full target mesh gives 5× for Lighthouse and 8× for the other three clients. None of the four reserves a fixed share for the first peer.</p>
+<p class="fine">The links point to the <a href="https://notes.ethereum.org/@ethpandaops/orb-devnet-2">Orb devnet-2</a> client branches and their networking dependencies as reviewed on 31 December 2026. These are source defaults. We have no measurements of the actual bandwidth split on deployed nodes.</p>
+<details><summary>Why can the multiplier differ from the number of peers?</summary>
+<p>A proposer can send to eight peers and still finish the first copy at 4× if the fastest connection gets a quarter of a busy uplink. Round-trip times, congestion control and local queues affect that share.</p>
+<p>The <a href="https://github.com/ethDreamer/pq-measurement-spec/blob/fbd01887e8869c4a4c8415082b25b15324648a5e/spec/bandwidth.md#L59-L67">outbound bandwidth counter</a> counts a copy when the local queue accepts it. Measuring the multiplier requires publication times and the first complete receipt at a directly connected peer, together with block size and upload rate. Reaching more peers early may change subsequent propagation, which this model holds fixed.</p>
 </details>
 </section>
 
@@ -102,7 +122,7 @@
 <dt>Extra proposer signing</dt>
 <dd>We benchmarked 256 prepared-key signatures on an Apple M4 Pro with different XMSS parameters. The 58.9 ms median and 234.1 ms p95 are illustrative increments. The Sepolia first-gossip observation already includes proposal work.</dd>
 <dt>Extra proposer upload</dt>
-<dd>We add 32 KiB of other compressed data to the included signatures, subtract the observed Sepolia block bytes and divide the extra bits by the available upload rate per transfer. We rank the adjusted, paired Sepolia observations for each upload pattern.</dd>
+<dd>We add 32 KiB of other compressed data to the included signatures, subtract the observed Sepolia block bytes and divide the extra bits by the assumed upload rate to the first peer. We rank the adjusted, paired Sepolia observations for each upload pattern.</dd>
 <dt>Propagation after first gossip</dt>
 <dd>We use the Local blocks in <a href="{{notebook}}">Toni Wahrstätter’s block-propagation analysis</a>. Each size bin gives the median time from first gossip to 90% gossip coverage among roughly 125 mainnet sentries. This is a separate observer panel. With size S in KiB, the primary propagation fit weights bins by size and gives <b>537.53 + 0.59877 × S</b> ms. The conservative propagation fit also weights by observation count and gives <b>216.53 + 1.96198 × S</b> ms.</dd>
 <dt>Signature verification</dt>
@@ -136,7 +156,7 @@
 <div class="kicker" id="conclusionlabel">{{conclusionlabel}}</div>
 <div class="line"><h2>Which blocks fit before 3 seconds?</h2><label>Proposer upload<select id="conclusionSpeed"><option value="15">15 Mbps</option><option value="25" selected>25 Mbps</option><option value="50">50 Mbps</option><option value="100">100 Mbps</option></select></label></div>
 <div class="tablewrap"><table id="comparison" aria-label="Timing for ordinary and full one-miss blocks">
-<thead><tr><th scope="col">Proposer upload pattern</th><th scope="col">1×</th><th scope="col">2×</th><th scope="col">4×</th><th scope="col">8×</th></tr></thead>
+<thead><tr><th scope="col">Proposer upload pattern</th>{{pattern_headers}}</tr></thead>
 <tbody id="comparisonbody">{{comparisonbody}}</tbody></table></div>
 <p id="decision">{{decision}}</p>
 <p id="primarydecision">{{primarydecision}}</p>

@@ -5,6 +5,8 @@ upload_mbps,upload_multiplier,signature_bytes,propagation,timing_only_max,max_si
 15,2,2264,Conservative propagation fit,241,241,2995.297998,3002.093739,49,-143,219,4,0
 15,4,2264,Primary propagation fit,214,214,2994.342239,3000.538941,22,-170,190,9,104
 15,4,2264,Conservative propagation fit,174,174,2993.520457,3002.73113,-18,-210,158,,
+15,5,2264,Primary propagation fit,177,177,2995.455195,3002.859363,-15,-207,157,,
+15,5,2264,Conservative propagation fit,152,152,2991.089901,3001.508041,-40,-232,138,,
 15,8,2264,Primary propagation fit,114,114,2991.524829,3002.551397,-78,-270,101,,
 15,8,2264,Conservative propagation fit,109,109,2987.530129,3001.57067,-83,-275,99,,
 25,1,2264,Primary propagation fit,663,576,2816.169948,2818.261263,384,192,576,1,0
@@ -13,6 +15,8 @@ upload_mbps,upload_multiplier,signature_bytes,propagation,timing_only_max,max_si
 25,2,2264,Conservative propagation fit,284,284,2999.842943,3005.67271,92,-100,258,3,0
 25,4,2264,Primary propagation fit,318,318,2997.769285,3002.03404,126,-66,283,2,0
 25,4,2264,Conservative propagation fit,224,224,2994.627158,3001.905885,32,-160,204,6,64
+25,5,2264,Primary propagation fit,270,270,2998.672224,3003.661459,78,-114,240,3,0
+25,5,2264,Conservative propagation fit,203,203,2998.844929,3006.848136,11,-181,184,18,148
 25,8,2264,Primary propagation fit,184,184,2999.515736,3006.678411,-8,-200,163,,
 25,8,2264,Conservative propagation fit,156,156,2991.755636,3001.932283,-36,-228,142,,
 50,1,2264,Primary propagation fit,805,576,2602.518908,2604.247983,384,192,576,1,0
@@ -21,6 +25,8 @@ upload_mbps,upload_multiplier,signature_bytes,propagation,timing_only_max,max_si
 50,2,2264,Conservative propagation fit,326,326,2998.511081,3003.616368,134,-58,296,2,0
 50,4,2264,Primary propagation fit,489,489,2998.497825,3001.31362,297,105,436,1,0
 50,4,2264,Conservative propagation fit,284,284,2999.842943,3005.67271,92,-100,258,3,0
+50,5,2264,Primary propagation fit,432,432,2999.485965,3002.664,240,48,384,1,0
+50,5,2264,Conservative propagation fit,266,266,2996.263775,3002.455782,74,-118,242,3,0
 50,8,2264,Primary propagation fit,318,318,2997.769285,3002.03404,126,-66,283,2,0
 50,8,2264,Conservative propagation fit,224,224,2994.627158,3001.905885,32,-160,204,6,64
 100,1,2264,Primary propagation fit,901,576,2495.693388,2497.241343,384,192,576,1,0
@@ -29,5 +35,7 @@ upload_mbps,upload_multiplier,signature_bytes,propagation,timing_only_max,max_si
 100,2,2264,Conservative propagation fit,352,352,2998.739265,3003.482312,160,-32,320,2,0
 100,4,2264,Primary propagation fit,663,576,2816.169948,2818.261263,384,192,576,1,0
 100,4,2264,Conservative propagation fit,326,326,2998.511081,3003.616368,134,-58,296,2,0
+100,5,2264,Primary propagation fit,609,576,2922.995468,2925.267903,384,192,543,1,0
+100,5,2264,Conservative propagation fit,314,314,2996.619716,3001.906123,122,-70,286,2,0
 100,8,2264,Primary propagation fit,489,489,2998.497825,3001.31362,297,105,436,1,0
 100,8,2264,Conservative propagation fit,284,284,2999.842943,3005.67271,92,-100,258,3,0
